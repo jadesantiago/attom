@@ -24,6 +24,8 @@ const Reminders = {
   vibrate(pattern) {
     const s = Store.data.settings;
     if (!s.vibrate) return;
+    // Browsers block vibration until the user has interacted with the page once.
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
     try { navigator.vibrate && navigator.vibrate(pattern || s.vibratePattern); } catch (e) {}
   },
 
