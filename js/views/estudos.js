@@ -64,7 +64,7 @@ Views.estudos = {
     const list = d.questions.filter(q => !this.subj || q.subject === this.subj);
     const subs = [...new Set(d.questions.map(q => q.subject))];
     return `
-      <div class="chips scroll mb" id="e-subj"><button class="chip ${!this.subj ? 'on' : ''}" data-s="">Todas</button>${subs.map(s => `<button class="chip ${this.subj === s ? 'on' : ''}" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>
+      <div class="chips scroll mb" id="e-subj" data-glide><button class="chip ${!this.subj ? 'on' : ''}" data-s="">Todas</button>${subs.map(s => `<button class="chip ${this.subj === s ? 'on' : ''}" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>
       <div class="flex wrap mb"><button class="btn primary" id="e-start" ${list.length ? '' : 'disabled'}>${icon('play', 'sm')} Praticar ${list.length} ${list.length === 1 ? 'questão' : 'questões'}</button>
         <button class="btn" id="e-wrong">${icon('refresh', 'sm')} Refazer erradas</button></div>
       ${list.length ? `<div class="list">${list.map(q => {

@@ -26,6 +26,7 @@ const UI = {
     sh.setAttribute('role', 'dialog'); sh.setAttribute('aria-modal', 'true');
     sh.innerHTML = html;
     root.append(bd, sh);
+    UI.glide(sh);
     document.body.style.overflow = 'hidden';
     const close = () => {
       bd.remove(); sh.remove();
@@ -119,6 +120,42 @@ const UI = {
       c.classList.toggle('on', multi ? !c.classList.contains('on') : true);
     });
   },
+  /* Sliding indicator for single-choice tabs: every .seg and every .chips[data-glide].
+     The page is rebuilt on each render, so the last position of each group (by id) is kept
+     and the indicator springs from there to the new tab instead of appearing in place. */
+  glidePos: {},
+  glide(root = document) {
+    $$('.seg, .chips[data-glide]', root).forEach(wrap => {
+      if (wrap._glide) return;
+      const key = wrap.id || '';
+      const ind = document.createElement('i');
+      ind.className = 'glide'; ind.setAttribute('aria-hidden', 'true');
+      wrap.prepend(ind); wrap.classList.add('has-glide');
+      const set = (p, animate) => {
+        if (!animate) ind.style.transition = 'none';
+        Object.assign(ind.style, { opacity: 1, width: p.w + 'px', height: p.h + 'px', transform: `translate(${p.x}px, ${p.y}px)` });
+        if (!animate) { void ind.offsetWidth; ind.style.transition = ''; }
+      };
+      const place = animate => {
+        const on = $(':scope > .on', wrap);
+        if (!on || !on.offsetWidth) { ind.style.opacity = 0; return; }
+        const p = { x: on.offsetLeft, y: on.offsetTop, w: on.offsetWidth, h: on.offsetHeight };
+        set(p, animate);
+        if (key) UI.glidePos[key] = p;
+      };
+      const prev = key && UI.glidePos[key];
+      if (prev) {
+        // start where the old indicator was; hold the new label's color until it slides in
+        wrap.classList.add('glide-from'); set(prev, false);
+        place(true); wrap.classList.remove('glide-from');
+      } else place(false);
+      wrap._glide = place;
+      new MutationObserver(m => { if (m.some(x => x.target !== wrap)) place(true); })
+        .observe(wrap, { subtree: true, attributes: true, attributeFilter: ['class'] });
+    });
+  },
+  glideRefresh() { $$('.has-glide').forEach(w => w._glide && w._glide(false)); },
+
   chipVal(root, name) { const c = $(`[data-chips="${name}"] .chip.on`, root); return c ? c.dataset.val : null; },
   chipVals(root, name) { return $$(`[data-chips="${name}"] .chip.on`, root).map(c => c.dataset.val); },
 

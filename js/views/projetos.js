@@ -12,7 +12,7 @@ Views.projetos = {
     const list = d.projects.filter(p => this.filter === 'todos' || (this.filter === 'ativos' ? p.status !== 'concluido' : p.status === 'concluido'));
     el.innerHTML = `
       ${UI.head('Projetos', `${d.projects.filter(p => p.status === 'andamento').length} em andamento`, `<button class="btn primary" id="p-add">${icon('plus', 'sm')} Projeto</button>`)}
-      <div class="chips mb" id="p-f">${[['ativos', 'Ativos'], ['concluidos', 'Concluídos'], ['todos', 'Todos']].map(([k, l]) => `<button class="chip ${this.filter === k ? 'on' : ''}" data-f="${k}">${l}</button>`).join('')}</div>
+      <div class="chips mb" id="p-f" data-glide>${[['ativos', 'Ativos'], ['concluidos', 'Concluídos'], ['todos', 'Todos']].map(([k, l]) => `<button class="chip ${this.filter === k ? 'on' : ''}" data-f="${k}">${l}</button>`).join('')}</div>
       ${list.length ? `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">${list.map(p => {
         const done = p.tasks.filter(t => t.done).length, pct = p.tasks.length ? done / p.tasks.length : (p.status === 'concluido' ? 1 : 0);
         return `<div class="proj" data-p="${p.id}">

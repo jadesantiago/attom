@@ -12,7 +12,7 @@ Views.notas = {
     el.innerHTML = `
       ${UI.head('Notas e ideias', `${d.notes.length} no total`, `<button class="btn" id="n-idea">${icon('bulb', 'sm')} Ideia</button><button class="btn primary" id="n-new">${icon('plus', 'sm')} Nota</button>`)}
       <div class="flex wrap mb" style="gap:10px">
-        <div class="chips" id="n-f">${[['todas', 'Todas'], ['nota', 'Notas'], ['ideia', 'Ideias'], ['fixadas', 'Fixadas']].map(([k, l]) => `<button class="chip ${this.filter === k ? 'on' : ''}" data-f="${k}">${l}</button>`).join('')}</div>
+        <div class="chips" id="n-f" data-glide>${[['todas', 'Todas'], ['nota', 'Notas'], ['ideia', 'Ideias'], ['fixadas', 'Fixadas']].map(([k, l]) => `<button class="chip ${this.filter === k ? 'on' : ''}" data-f="${k}">${l}</button>`).join('')}</div>
         <div style="flex:1;min-width:180px;position:relative"><input class="input" id="n-q" placeholder="Buscar…" value="${esc(this.q)}" style="padding-left:38px"><span style="position:absolute;left:12px;top:12px;color:var(--muted)">${icon('search', 'sm')}</span></div>
       </div>
       ${list.length ? `<div class="grid cards">${list.map(n => `<div class="note-card ${n.kind === 'ideia' ? 'idea' : ''}" data-n="${n.id}">

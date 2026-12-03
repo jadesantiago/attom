@@ -25,7 +25,7 @@ Views.livros = {
         <div class="stat"><span class="k">Lidos em ${year}</span><span class="v">${readYear}</span></div>
         <div class="stat"><span class="k">Quero ler</span><span class="v">${d.books.filter(b => b.status === 'quero').length}</span></div>
       </div>
-      <div class="chips scroll mb" id="b-tabs">${[['todos', 'Todos'], ...Object.entries(STATUS), ['destaques', 'Destaques']].map(([k, l]) =>
+      <div class="chips scroll mb" id="b-tabs" data-glide>${[['todos', 'Todos'], ...Object.entries(STATUS), ['destaques', 'Destaques']].map(([k, l]) =>
         `<button class="chip ${this.tab === k ? 'on' : ''}" data-t="${k}">${l}</button>`).join('')}</div>
       ${this.tab === 'destaques' ? this.allHighlights() : shelves.map(st => {
         const list = d.books.filter(b => b.status === st);

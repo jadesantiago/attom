@@ -14,6 +14,8 @@ const App = {
     Store.load();
     this.applyTheme();
     window.addEventListener('hashchange', () => this.render(true));
+    window.addEventListener('resize', () => UI.glideRefresh());
+    if (document.fonts) document.fonts.ready.then(() => UI.glideRefresh());
     window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); this.installEvt = e; this.refreshChrome(); });
     window.addEventListener('appinstalled', () => { this.installEvt = null; UI.toast('Attom instalado'); this.refreshChrome(); });
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => this.applyTheme());
@@ -83,6 +85,7 @@ const App = {
     try { Views[route].render(page, params); }
     catch (e) { console.error(e); page.innerHTML = UI.empty('Algo deu errado', String(e.message || e)); }
     Media.hydrate(page);
+    UI.glide(page);
     this.refreshChrome();
     if (nav && !same) { window.scrollTo(0, 0); }
     else window.scrollTo(0, y);
