@@ -1,0 +1,158 @@
+/* ============ App shell: routing, navigation, install, quick add ============ */
+const NAV = [
+  { group: null, items: [['hoje', 'Hoje', 'home'], ['calendario', 'Calendário', 'calendar'], ['foco', 'Foco', 'timer']] },
+  { group: 'Leitura e ideias', items: [['livros', 'Livros', 'book'], ['notas', 'Notas e ideias', 'note']] },
+  { group: 'Estudos', items: [['estudos', 'Hub UEMG', 'study']] },
+  { group: 'Saúde', items: [['treinos', 'Treinos', 'dumbbell'], ['dieta', 'Dieta e água', 'drop']] },
+  { group: 'Planejamento', items: [['projetos', 'Projetos', 'folder'], ['metas', 'Metas 2027', 'target'], ['compras', 'Compras', 'cart']] }
+];
+
+const App = {
+  route: 'hoje', params: [], installEvt: null,
+
+  init() {
+    Store.load();
+    this.applyTheme();
+    window.addEventListener('hashchange', () => this.render(true));
+    window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); this.installEvt = e; this.refreshChrome(); });
+    window.addEventListener('appinstalled', () => { this.installEvt = null; UI.toast('Attom instalado'); this.refreshChrome(); });
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => this.applyTheme());
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+      navigator.serviceWorker.register('sw.js').catch(err => console.warn('SW', err));
+    }
+    document.addEventListener('keydown', e => {
+      if (e.target.matches('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === 'n') { e.preventDefault(); this.quickAdd(); }
+    });
+    if (!location.hash) location.hash = '#/hoje';
+    this.render(true);
+    Reminders.start();
+    // Re-read the linked Kindle file silently when the browser still has permission.
+    if (Store.data.kindle.fileName && 'showOpenFilePicker' in window) {
+      Views.livros.syncHandle(false).then(ok => { if (ok && this.route === 'livros') this.render(); });
+    }
+  },
+
+  applyTheme() {
+    const t = Store.data.settings.theme;
+    if (t === 'auto') document.documentElement.removeAttribute('data-theme');
+    else document.documentElement.setAttribute('data-theme', t);
+    const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+    $$('meta[name=theme-color]').forEach(m => m.setAttribute('content', dark ? '#151515' : '#F7F5F2'));
+  },
+
+  isStandalone() { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; },
+  isIOS() { return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); },
+
+  async install() {
+    if (this.installEvt) {
+      this.installEvt.prompt();
+      await this.installEvt.userChoice;
+      this.installEvt = null; this.refreshChrome();
+      return;
+    }
+    UI.sheet(`
+      <div class="sheet-head"><h2>Instalar o Attom</h2><button class="icon-btn plain" data-close>${icon('x')}</button></div>
+      ${this.isIOS() ? `<ol class="steps">
+        <li>Abra este endereço no <b>Safari</b>.</li>
+        <li>Toque em <b>Compartilhar</b> ${icon('share', 'sm')}.</li>
+        <li>Escolha <b>Adicionar à Tela de Início</b>.</li>
+        <li>Abra o Attom pelo ícone e ative as notificações em Ajustes.</li></ol>`
+      : `<ol class="steps">
+        <li><b>No PC (Chrome ou Edge):</b> clique no ícone de instalar na barra de endereço, ou menu ⋮ → <b>Instalar Attom</b>.</li>
+        <li><b>No Android (Chrome):</b> menu ⋮ → <b>Adicionar à tela inicial</b> → <b>Instalar</b>.</li>
+        <li>Depois abra pelo atalho e ative as notificações em Ajustes.</li></ol>`}
+      <p class="muted" style="font-size:13px">A instalação só aparece quando o app é aberto por um endereço https:// (ou localhost).</p>`);
+  },
+
+  parse() {
+    const h = location.hash.replace(/^#\/?/, '') || 'hoje';
+    const [route, ...params] = h.split('/').map(decodeURIComponent);
+    return { route: Views[route] ? route : 'hoje', params };
+  },
+
+  render(nav = false) {
+    const { route, params } = this.parse();
+    const same = route === this.route && params.join('/') === this.params.join('/');
+    const y = window.scrollY;
+    this.route = route; this.params = params;
+    const main = $('#main');
+    const page = document.createElement('div'); page.className = 'page';
+    main.innerHTML = ''; main.appendChild(page);
+    try { Views[route].render(page, params); }
+    catch (e) { console.error(e); page.innerHTML = UI.empty('Algo deu errado', String(e.message || e)); }
+    Media.hydrate(page);
+    this.refreshChrome();
+    if (nav && !same) { window.scrollTo(0, 0); }
+    else window.scrollTo(0, y);
+    document.title = route === 'hoje' ? 'Attom' : `${Views[route].title} · Attom`;
+  },
+
+  go(path) { location.hash = '#/' + path; },
+
+  counts() {
+    const d = Store.data, t = todayISO();
+    return {
+      hoje: eventsOn(t).filter(e => !isDone(e, t)).length || '',
+      compras: d.shopping.filter(s => !s.done).length || '',
+      estudos: d.topics.filter(x => x.next <= t).length || ''
+    };
+  },
+
+  refreshChrome() {
+    const c = this.counts();
+    const sb = $('#sidebar');
+    sb.innerHTML = `<div class="brand"><img src="icons/icon-192.png" alt="">Attom</div>
+      <button class="btn primary" style="margin:0 4px 10px" id="sb-add">${icon('plus', 'sm')} Adicionar <span class="kbd" style="border-color:rgba(255,255,255,.25);color:inherit;opacity:.6">N</span></button>
+      ${NAV.map(g => `${g.group ? `<div class="nav-group">${g.group}</div>` : ''}${g.items.map(([r, l, i]) =>
+        `<a class="nav-item ${this.route === r ? 'active' : ''}" href="#/${r}">${icon(i)}${l}${c[r] ? `<span class="count">${c[r]}</span>` : ''}</a>`).join('')}`).join('')}
+      <div class="spacer"></div>
+      ${!this.isStandalone() ? `<a class="nav-item" href="javascript:void 0" id="sb-install">${icon('download')}Instalar app</a>` : ''}
+      <a class="nav-item ${this.route === 'ajustes' ? 'active' : ''}" href="#/ajustes">${icon('settings')}Ajustes</a>`;
+    $('#sb-add').onclick = () => this.quickAdd();
+    const si = $('#sb-install'); if (si) si.onclick = () => this.install();
+
+    const inMenu = !['hoje', 'calendario', 'foco'].includes(this.route);
+    $('#dock').innerHTML = `
+      <a href="#/hoje" class="${this.route === 'hoje' ? 'active' : ''}" aria-label="Hoje">${icon('home')}</a>
+      <a href="#/calendario" class="${this.route === 'calendario' ? 'active' : ''}" aria-label="Calendário">${icon('calendar')}</a>
+      <button class="add" id="dock-add" aria-label="Adicionar">${icon('plus')}</button>
+      <a href="#/foco" class="${this.route === 'foco' ? 'active' : ''}" aria-label="Foco">${icon('timer')}</a>
+      <button id="dock-menu" class="${inMenu ? 'active' : ''}" aria-label="Todas as seções">${icon('grid')}</button>`;
+    $('#dock-add').onclick = () => this.quickAdd();
+    $('#dock-menu').onclick = () => this.menu();
+  },
+
+  menu() {
+    const all = NAV.flatMap(g => g.items).concat([['ajustes', 'Ajustes', 'settings']]);
+    const s = UI.sheet(`
+      <div class="sheet-head"><h2>Attom</h2><button class="icon-btn plain" data-close>${icon('x')}</button></div>
+      <div class="menu-grid">${all.map(([r, l, i]) => `<a href="#/${r}" class="${this.route === r ? 'active' : ''}">${icon(i)}${l}</a>`).join('')}</div>
+      ${!this.isStandalone() ? `<button class="btn block mt" id="m-install">${icon('download', 'sm')} Instalar app neste aparelho</button>` : ''}`);
+    $$('.menu-grid a', s.el).forEach(a => a.addEventListener('click', () => s.close()));
+    const mi = $('#m-install', s.el); if (mi) mi.onclick = () => { s.close(); this.install(); };
+  },
+
+  quickAdd() {
+    const opts = [
+      ['tarefa', 'Tarefa', 'check'], ['compromisso', 'Compromisso', 'calendar'], ['nota', 'Nota', 'note'],
+      ['ideia', 'Ideia', 'bulb'], ['compra', 'Item de compra', 'cart'], ['livro', 'Livro', 'book'],
+      ['questao', 'Questão', 'study'], ['agua', `Água +${Store.data.settings.water.cup} ml`, 'drop']
+    ];
+    const s = UI.sheet(`
+      <div class="sheet-head"><h2>Adicionar</h2><button class="icon-btn plain" data-close>${icon('x')}</button></div>
+      <div class="menu-grid">${opts.map(([k, l, i]) => `<a href="javascript:void 0" data-k="${k}">${icon(i)}${l}</a>`).join('')}</div>`);
+    $$('[data-k]', s.el).forEach(a => a.onclick = () => {
+      s.close();
+      const k = a.dataset.k, sel = this.route === 'calendario' && Views.calendario.sel ? Views.calendario.sel : todayISO();
+      if (k === 'tarefa' || k === 'compromisso') Views.calendario.edit(null, { kind: k, date: sel });
+      else if (k === 'nota' || k === 'ideia') Views.notas.edit(null, k);
+      else if (k === 'compra') Views.compras.edit(null);
+      else if (k === 'livro') Views.livros.edit(null);
+      else if (k === 'questao') Views.estudos.editQuestion(null);
+      else if (k === 'agua') Views.dieta.addWater(Store.data.settings.water.cup);
+    });
+  }
+};
+
+document.addEventListener('DOMContentLoaded', () => App.init());
