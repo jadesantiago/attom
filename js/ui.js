@@ -120,41 +120,80 @@ const UI = {
       c.classList.toggle('on', multi ? !c.classList.contains('on') : true);
     });
   },
-  /* Sliding indicator for single-choice tabs: every .seg and every .chips[data-glide].
-     The page is rebuilt on each render, so the last position of each group (by id) is kept
-     and the indicator springs from there to the new tab instead of appearing in place. */
+  /* Sliding indicator (beUI Tabs / Dock / sidebar pill), for every .seg and every [data-glide].
+     The selected child carries class "on" (or data-glide-on="sel" / "active").
+     Pages are rebuilt on each render, so the last position of each group (by id) is kept and the
+     indicator springs from there; groups that live on (dock, sidebar) follow class changes and resizes. */
   glidePos: {},
   glide(root = document) {
-    $$('.seg, .chips[data-glide]', root).forEach(wrap => {
-      if (wrap._glide) return;
-      const key = wrap.id || '';
+    const SEL = '.seg, [data-glide]';
+    const list = $$(SEL, root);
+    if (root.matches && root.matches(SEL)) list.unshift(root);
+    list.forEach(wrap => {
+      if (wrap._glideInd && wrap.contains(wrap._glideInd)) return;
+      (wrap._glideObs || []).forEach(o => o.disconnect());
+      const cls = wrap.dataset.glideOn || 'on', key = wrap.id || '';
       const ind = document.createElement('i');
       ind.className = 'glide'; ind.setAttribute('aria-hidden', 'true');
-      wrap.prepend(ind); wrap.classList.add('has-glide');
+      wrap.prepend(ind); wrap._glideInd = ind; wrap.classList.add('has-glide');
+      const current = () => $(`:scope > .${cls}`, wrap);
       const set = (p, animate) => {
         if (!animate) ind.style.transition = 'none';
         Object.assign(ind.style, { opacity: 1, width: p.w + 'px', height: p.h + 'px', transform: `translate(${p.x}px, ${p.y}px)` });
         if (!animate) { void ind.offsetWidth; ind.style.transition = ''; }
       };
       const place = animate => {
-        const on = $(':scope > .on', wrap);
+        const on = current();
         if (!on || !on.offsetWidth) { ind.style.opacity = 0; return; }
         const p = { x: on.offsetLeft, y: on.offsetTop, w: on.offsetWidth, h: on.offsetHeight };
-        set(p, animate);
+        set(p, animate && ind.style.opacity === '1');
         if (key) UI.glidePos[key] = p;
       };
-      const prev = key && UI.glidePos[key];
-      if (prev) {
-        // start where the old indicator was; hold the new label's color until it slides in
-        wrap.classList.add('glide-from'); set(prev, false);
-        place(true); wrap.classList.remove('glide-from');
+      const prev = key && UI.glidePos[key], on = current();
+      if (prev && on) {
+        // start where the old indicator was; hold the new label's color until the pill arrives
+        on.classList.add('glide-hold'); set(prev, false);
+        place(true); on.classList.remove('glide-hold');
       } else place(false);
       wrap._glide = place;
-      new MutationObserver(m => { if (m.some(x => x.target !== wrap)) place(true); })
-        .observe(wrap, { subtree: true, attributes: true, attributeFilter: ['class'] });
+      const mo = new MutationObserver(m => { if (m.some(x => x.target !== wrap && x.target !== ind)) place(true); });
+      mo.observe(wrap, { subtree: true, attributes: true, attributeFilter: ['class'] });
+      let size = wrap.offsetWidth + 'x' + wrap.offsetHeight;
+      const ro = new ResizeObserver(() => {            // sidebar folding, window resize: follow without springing
+        const s = wrap.offsetWidth + 'x' + wrap.offsetHeight;
+        if (s !== size) { size = s; place(false); }
+      });
+      ro.observe(wrap);
+      if (!wrap._glideEnd) {                            // settle exactly once the wrap's own size transition ends
+        wrap._glideEnd = e => { if (e.target === wrap && wrap._glide) wrap._glide(false); };
+        wrap.addEventListener('transitionend', wrap._glideEnd);
+      }
+      wrap._glideObs = [mo, ro];
     });
   },
   glideRefresh() { $$('.has-glide').forEach(w => w._glide && w._glide(false)); },
+
+  /* Checkbox draw-on (beUI Checkbox): the click is seen before the handler re-renders,
+     then the same box in the new DOM draws its checkmark if it just turned on. */
+  watchChecks() {
+    document.addEventListener('click', e => {
+      const btn = e.target.closest('button, [role=button]');
+      const chk = e.target.closest('.check') || (btn && $('.check', btn));
+      if (!chk) return;
+      const host = [chk, ...(btn && btn.contains(chk) ? [btn] : [])].find(el => Object.keys(el.dataset).length);
+      if (!host) return;
+      const [k, v] = Object.entries(host.dataset)[0];
+      const attr = `[data-${k.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}="${CSS.escape(v)}"]`;
+      const sel = host === chk ? `.check${attr}` : `${attr} .check`;
+      const was = chk.classList.contains('on');
+      setTimeout(() => {
+        const now = $(sel);
+        if (now && !was && now.classList.contains('on')) {
+          now.classList.remove('draw'); void now.offsetWidth; now.classList.add('draw');
+        }
+      }, 0);
+    }, true);
+  },
 
   chipVal(root, name) { const c = $(`[data-chips="${name}"] .chip.on`, root); return c ? c.dataset.val : null; },
   chipVals(root, name) { return $$(`[data-chips="${name}"] .chip.on`, root).map(c => c.dataset.val); },
@@ -189,4 +228,46 @@ const UI = {
     a.download = name; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
+};
+
+/* Smooth page scrolling (beUI Smooth Scroll, Lenis-style): the wheel sets a target and the page
+   eases toward it every frame. Mouse and trackpad only; touch keeps the phone's native momentum.
+   Anything that scrolls on its own (sheets, text areas, lists) and pinch-zoom keep native scrolling. */
+const Smooth = {
+  y: 0, target: 0, raf: 0, setY: 0, t: 0,
+  init() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    this.y = this.target = scrollY;
+    addEventListener('wheel', e => this.wheel(e), { passive: false });
+    addEventListener('scroll', () => { if (!this.raf) this.y = this.target = scrollY; }, { passive: true });
+  },
+  max() { return Math.max(0, document.documentElement.scrollHeight - innerHeight); },
+  ownScroll(el, dy) {
+    for (; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+      if (!/(auto|scroll)/.test(getComputedStyle(el).overflowY) || el.scrollHeight <= el.clientHeight + 1) continue;
+      if (dy > 0 ? el.scrollTop + el.clientHeight < el.scrollHeight - 1 : el.scrollTop > 0) return true;
+    }
+    return false;
+  },
+  wheel(e) {
+    if (e.ctrlKey || e.defaultPrevented || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    if (document.body.style.overflow === 'hidden') return;
+    const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1);
+    if (this.ownScroll(e.target, dy)) return;
+    e.preventDefault();
+    if (!this.raf) { this.y = this.target = scrollY; this.setY = scrollY; this.t = performance.now(); }
+    this.target = Math.max(0, Math.min(this.max(), this.target + dy));
+    if (!this.raf) this.raf = requestAnimationFrame(t => this.step(t));
+  },
+  step(now) {
+    if (Math.abs(scrollY - this.setY) > 2) return this.stop();   // something else moved the page (navigation, keys)
+    const dt = Math.min(64, now - this.t); this.t = now;
+    this.target = Math.min(this.target, this.max());
+    this.y += (this.target - this.y) * (1 - Math.pow(0.9, dt / 16.67));   // lerp 0.1 per 60 Hz frame
+    if (Math.abs(this.target - this.y) < 0.5) this.y = this.target;
+    scrollTo(0, this.y); this.setY = scrollY;
+    this.raf = this.y === this.target ? 0 : requestAnimationFrame(t => this.step(t));
+  },
+  stop() { cancelAnimationFrame(this.raf); this.raf = 0; this.y = this.target = scrollY; }
 };

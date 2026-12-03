@@ -25,12 +25,13 @@ Views.calendario = {
           ${this.monthGrid(y, m)}
           <div class="flex mt-s" style="justify-content:center"><button class="btn sm ghost" id="c-today">Hoje</button></div>
         </div>
-        <div>
+        <div class="day-pane ${this.shown && this.shown !== this.sel ? 'swap' : ''}">
           <div class="h2" style="margin-top:4px">${fmtDate(this.sel)}<button class="btn sm" id="c-add2">${icon('plus', 'sm')} Adicionar</button></div>
           ${this.mode === 'mes' ? this.dayList() : this.dayBlocks()}
         </div>
       </div>`;
 
+    this.shown = this.sel;
     $$('#c-mode button', el).forEach(b => b.onclick = () => { this.mode = b.dataset.m; App.render(); });
     $$('#c-filter .chip', el).forEach(b => b.onclick = () => {
       const k = b.dataset.tag, i = this.filter.indexOf(k);
@@ -56,7 +57,7 @@ Views.calendario = {
   monthGrid(y, m) {
     const first = new Date(y, m - 1, 1), start = addDays(toISO(first), -((first.getDay() + 6) % 7));
     const t = todayISO();
-    let html = '<div class="mgrid">' + ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].map(x => `<div class="dow">${x}</div>`).join('');
+    let html = `<div class="mgrid" id="mg-${y}-${m}" data-glide data-glide-on="sel">` + ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].map(x => `<div class="dow">${x}</div>`).join('');
     for (let i = 0; i < 42; i++) {
       const iso = addDays(start, i), dt = parseISO(iso);
       if (i === 35 && dt.getMonth() !== m - 1) break;

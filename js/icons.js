@@ -62,6 +62,7 @@ const ICONS = {
   bottle: '<rect x="7" y="9" width="10" height="13" rx="2"/><path d="M12 9V5M10 5h5l1.5 1.5"/>',
   bucket: '<path d="M4 8h16l-1.6 12.2a2 2 0 0 1-2 1.8H7.6a2 2 0 0 1-2-1.8z"/><path d="M7 8a5 5 0 0 1 10 0"/>',
   bag: '<path d="M5 8h14l-1 13H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
+  panel: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/>',
   vibrate:'<rect x="8" y="4" width="8" height="16" rx="1.5"/><path d="M4 8v8M20 8v8M2 10v4M22 10v4"/>'
 };
 function icon(name, cls = '') {

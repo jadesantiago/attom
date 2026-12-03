@@ -41,20 +41,23 @@ Views.hoje = {
       </div>
       <div class="grid dash">
         <div>
-          <div class="week">${week.map(w => {
+          <div class="week" id="wk-${monday}" data-glide data-glide-on="sel">${week.map(w => {
             const n = eventsOn(w).length;
             return `<button class="${w === sel ? 'sel' : ''} ${w === t ? 'today' : ''}" data-day="${w}"><span>${DOW[parseISO(w).getDay()]}</span><b>${parseISO(w).getDate()}</b><span class="dots">${'<i></i>'.repeat(Math.min(n, 3))}</span></button>`;
           }).join('')}</div>
+          <div class="day-pane ${this.shown && this.shown !== sel ? 'swap' : ''}">
           ${evs.length ? groups.map(([label, ic, f]) => {
             const items = evs.filter(f);
             if (!items.length) return '';
             return `<div class="section-label">${icon(ic)}${label}</div><div class="list">${items.map(e => this.taskCard(e, sel)).join('')}</div>`;
           }).join('') : UI.empty(sel === t ? 'Dia livre' : 'Nada neste dia', 'Adicione tarefas e compromissos com blocos de tempo.', `<button class="btn primary" id="h-add">${icon('plus', 'sm')} Nova tarefa</button>`)}
           ${evs.length ? `<button class="btn ghost mt" id="h-add">${icon('plus', 'sm')} Nova tarefa</button>` : ''}
+          </div>
         </div>
         <div>${this.side()}</div>
       </div>`;
 
+    this.shown = sel;
     $$('[data-day]', el).forEach(b => b.onclick = () => { this.sel = b.dataset.day; App.render(); });
     $$('[data-check]', el).forEach(b => b.onclick = e => {
       e.stopPropagation();

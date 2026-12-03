@@ -58,7 +58,8 @@
 }
 
 /* ============ Base ============ */
-* { box-sizing: border-box; }
+* { box-sizing: border-box; scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; width: 0; height: 0; }
 html, body { margin: 0; height: 100%; }
 body {
   background: var(--bg); color: var(--ink);
@@ -97,27 +98,45 @@ svg.i.lg { width: 24px; height: 24px; }
     display: flex; flex-direction: column; gap: 2px;
     width: 240px; flex: none; position: sticky; top: 0; height: 100vh;
     padding: 24px 12px; border-right: 1px solid var(--line); background: var(--bg);
-    overflow-y: auto;
+    overflow-y: auto; overflow-x: hidden; isolation: isolate;
+    transition: width .36s var(--ease);
   }
   .main { padding: 32px 40px 48px; }
   .dock { display: none !important; }
 }
 
-.brand { display: flex; align-items: center; gap: 10px; padding: 4px 12px 16px; font-weight: 600; font-size: 18px; letter-spacing: -.01em; }
-.brand img { width: 28px; height: 28px; border-radius: 8px; }
-.nav-group { font-size: 12px; color: var(--muted); padding: 20px 12px 8px; font-weight: 500; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px 16px; font-weight: 600; font-size: 18px; letter-spacing: -.01em; white-space: nowrap; }
+.brand img { width: 28px; height: 28px; border-radius: 8px; flex: none; }
+.sidebar .lb { white-space: nowrap; transition: opacity .2s var(--ease); }
+.sidebar .sb-add { flex: none; margin: 0 0 8px; justify-content: flex-start; padding: 0 14px; overflow: hidden; transition: background-color .14s var(--ease), opacity .14s var(--ease); }
+.sidebar .sb-add .kbd { margin-left: auto; border-color: rgba(255,255,255,.25); color: inherit; opacity: .6; }
+.nav-group { font-size: 12px; color: var(--muted); padding: 20px 12px 8px; font-weight: 500; white-space: nowrap; height: 48px; position: relative; }
 .nav-item {
   display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 12px; border-radius: var(--r-ctl);
-  color: var(--ink-2); text-decoration: none; font-weight: 500; font-size: 14px;
-  transition: background-color .14s var(--ease);
+  color: var(--ink-2); text-decoration: none; font-weight: 500; font-size: 14px; text-align: left; width: 100%;
+  position: relative; flex: none;
+  transition: background-color .14s var(--ease), color .24s var(--ease) .06s;
 }
-.nav-item svg { color: var(--muted); }
-.nav-item:hover { background: var(--card); }
-.nav-item.active { background: var(--ink); color: var(--on-ink); }
+.nav-item svg { color: var(--muted); transition: color .24s var(--ease) .06s; }
+.nav-item:hover:not(.active) { background: var(--card); }
+.nav-item.active { color: var(--on-ink); }
 .nav-item.active svg { color: var(--on-ink); }
-.nav-item .count { margin-left: auto; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.nav-item .count { margin-left: auto; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; transition: color .24s var(--ease) .06s, opacity .2s var(--ease); }
 .nav-item.active .count { color: var(--on-ink); opacity: .7; }
-.sidebar .spacer { flex: 1; }
+.sidebar .spacer { flex: 1; min-height: 16px; }
+.sidebar > :not(.spacer) { flex-shrink: 0; }
+.sidebar > .glide { background: var(--ink); border-radius: var(--r-ctl); }
+.sidebar .glide-hold, .sidebar .glide-hold svg { color: var(--ink-2) !important; transition: none !important; }
+
+/* Rail: the sidebar folds to its icons (beUI Animated Sidebar). Toggle with the bottom item or "[" */
+@media (min-width: 900px) {
+  .app.rail .sidebar { width: 72px; }
+  .app.rail .sidebar .lb, .app.rail .nav-item .count { opacity: 0; pointer-events: none; }
+  .app.rail .nav-item, .app.rail .sidebar .sb-add { padding: 0 15px; }
+  .app.rail .nav-group::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 12px; border-top: 1px solid var(--line); }
+  .app.rail .nav-item .count:not(:empty) { opacity: 1; position: absolute; left: 30px; top: 6px; width: 6px; height: 6px; padding: 0; border-radius: 50%; font-size: 0; background: var(--muted); }
+  .app.rail .nav-item.active .count:not(:empty) { background: var(--on-ink); }
+}
 
 /* Floating dock (mobile) */
 .dock {
@@ -128,10 +147,14 @@ svg.i.lg { width: 24px; height: 24px; }
 }
 .dock a, .dock button {
   width: 48px; height: 44px; border-radius: 999px; display: grid; place-items: center;
-  color: #CFCAC4; text-decoration: none; transition: background-color .14s var(--ease), color .14s var(--ease);
+  color: #A9A39C; text-decoration: none;
+  transition: color .24s var(--ease) .06s, transform .36s var(--spring);
 }
-.dock .active { background: #34322F; color: #fff; }
+.dock a:active, .dock button:active { transform: scale(.88); transition-duration: .12s; }
+.dock .active { color: #fff; }
 .dock .add { background: #F7F5F2; color: #1A1918; }
+.dock .dock-sep { width: 1px; align-self: stretch; margin: 8px 4px; background: rgba(255,255,255,.14); }
+.dock > .glide { background: #3A3835; border-radius: 999px; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .dock { background: #2A2A2A; border: 1px solid #363636; } }
 :root[data-theme="dark"] .dock { background: #2A2A2A; border: 1px solid #363636; }
 
@@ -222,10 +245,16 @@ button.chip:hover { background: var(--card-2); }
 .check {
   width: 24px; height: 24px; border-radius: var(--r-sm); border: 1.5px solid var(--faint);
   display: grid; place-items: center; flex: none; background: var(--surface); color: transparent;
-  transition: background-color .14s var(--ease), border-color .14s var(--ease), color .14s var(--ease);
+  transition: background-color .14s var(--ease), border-color .14s var(--ease), color .14s var(--ease), transform .3s var(--spring);
 }
 .check svg { width: 16px; height: 16px; stroke-width: 2.5; }
 .check.on { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+.check svg path { stroke-dasharray: 22; stroke-dashoffset: 0; }
+.check:active { transform: scale(.86); }
+.check.draw { animation: check-pop .42s var(--spring); }
+.check.draw svg path { animation: check-draw .32s var(--ease) .04s both; }
+@keyframes check-draw { from { stroke-dashoffset: 22; } }
+@keyframes check-pop { from { transform: scale(.8); } }
 .check.round { border-radius: 50%; }
 .check.sm { width: 20px; height: 20px; }
 .check.sm svg { width: 12px; height: 12px; }
@@ -280,7 +309,7 @@ button.chip:hover { background: var(--card-2); }
 .seg button.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
 
 /* Sliding tab indicator (see UI.glide) */
-.has-glide { position: relative; isolation: isolate; }
+:where(.has-glide) { position: relative; isolation: isolate; }
 .glide { position: absolute; left: 0; top: 0; z-index: -1; border-radius: 999px; pointer-events: none; opacity: 0;
   transition: transform .46s var(--spring), width .46s var(--spring), height .46s var(--spring); }
 .seg .glide { background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
@@ -290,8 +319,23 @@ button.chip:hover { background: var(--card-2); }
 .chips.has-glide .chip { background: transparent; transition: color .24s var(--ease) .06s, background-color .14s var(--ease); }
 .chips.has-glide .chip:hover:not(.on) { background: var(--card); }
 .chips.has-glide .chip.on svg { transition: color .24s var(--ease) .06s; }
-.seg.has-glide.glide-from > .on { color: var(--muted); transition: none; }
-.chips.has-glide.glide-from > .on, .chips.has-glide.glide-from > .on svg { color: var(--ink-2); transition: none; }
+.seg .glide-hold { color: var(--muted) !important; transition: none !important; }
+.chips .glide-hold, .chips .glide-hold svg { color: var(--ink-2) !important; transition: none !important; }
+.mgrid .glide-hold { color: var(--ink-2) !important; transition: none !important; }
+.mgrid .glide-hold .ds i { background: var(--faint) !important; }
+.week .glide-hold b { color: var(--ink-2) !important; transition: none !important; }
+
+/* Day selection: the pill glides between days, the day's list eases in */
+.mgrid > .glide { background: var(--ink); border-radius: 50%; }
+.week > .glide { background: var(--card); border-radius: 12px; }
+.mgrid.has-glide button.sel, .week.has-glide button.sel { background: transparent; }
+.mgrid.has-glide button { transition: color .24s var(--ease) .06s, background-color .14s var(--ease), transform .36s var(--spring); }
+.week.has-glide button { transition: background-color .14s var(--ease), transform .36s var(--spring); }
+.week.has-glide button b { transition: color .24s var(--ease) .06s; }
+.mgrid button:active, .week button:active { transform: scale(.9); transition-duration: .12s; }
+.week button:hover:not(.sel) { background: var(--card); }
+.day-pane.swap { animation: swap .34s var(--ease); }
+@keyframes swap { from { opacity: .35; transform: translateY(6px); } }
 
 /* ============ Sheet / modal ============ */
 .backdrop { position: fixed; inset: 0; background: rgba(20,19,18,.38); z-index: 60; animation: fadein .2s var(--ease); }

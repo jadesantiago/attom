@@ -14,8 +14,10 @@ const App = {
     Store.load();
     this.applyTheme();
     window.addEventListener('hashchange', () => this.render(true));
-    window.addEventListener('resize', () => UI.glideRefresh());
     if (document.fonts) document.fonts.ready.then(() => UI.glideRefresh());
+    UI.watchChecks();
+    Smooth.init();
+    this.setRail(localStorage.getItem('attom:rail') === '1', false);
     window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); this.installEvt = e; this.refreshChrome(); });
     window.addEventListener('appinstalled', () => { this.installEvt = null; UI.toast('Attom instalado'); this.refreshChrome(); });
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => this.applyTheme());
@@ -25,6 +27,7 @@ const App = {
     document.addEventListener('keydown', e => {
       if (e.target.matches('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === 'n') { e.preventDefault(); this.quickAdd(); }
+      if (e.key === '[') { e.preventDefault(); this.setRail(!document.querySelector('.app').classList.contains('rail')); }
     });
     if (!location.hash) location.hash = '#/hoje';
     this.render(true);
@@ -104,21 +107,25 @@ const App = {
   },
 
   // Sidebar and dock are built once; later calls only move the active state and update counts,
-  // so navigating never repaints them.
+  // so navigating never repaints them. Both use the sliding pill from UI.glide.
   refreshChrome() {
     const c = this.counts();
     const sb = $('#sidebar'), install = String(!this.isStandalone());
     if (sb.dataset.install !== install) {
       sb.dataset.install = install;
-      sb.innerHTML = `<div class="brand"><img src="icons/icon-192.png" alt="">Attom</div>
-        <button class="btn primary" style="margin:0 4px 8px" id="sb-add">${icon('plus', 'sm')} Adicionar <span class="kbd" style="border-color:rgba(255,255,255,.25);color:inherit;opacity:.6">N</span></button>
-        ${NAV.map(g => `${g.group ? `<div class="nav-group">${g.group}</div>` : ''}${g.items.map(([r, l, i]) =>
-          `<a class="nav-item" data-r="${r}" href="#/${r}">${icon(i)}${l}<span class="count"></span></a>`).join('')}`).join('')}
+      sb.dataset.glide = ''; sb.dataset.glideOn = 'active';
+      const item = (r, l, i) => `<a class="nav-item" data-r="${r}" href="#/${r}" data-tip="${l}">${icon(i)}<span class="lb">${l}</span><span class="count"></span></a>`;
+      sb.innerHTML = `<div class="brand"><img src="icons/icon-192.png" alt=""><span class="lb">Attom</span></div>
+        <button class="btn primary sb-add" id="sb-add" data-tip="Adicionar (N)">${icon('plus', 'sm')}<span class="lb">Adicionar</span><span class="kbd lb">N</span></button>
+        ${NAV.map(g => `${g.group ? `<div class="nav-group"><span class="lb">${g.group}</span></div>` : ''}${g.items.map(([r, l, i]) => item(r, l, i)).join('')}`).join('')}
         <div class="spacer"></div>
-        ${install === 'true' ? `<a class="nav-item" href="javascript:void 0" id="sb-install">${icon('download')}Instalar app</a>` : ''}
-        <a class="nav-item" data-r="ajustes" href="#/ajustes">${icon('settings')}Ajustes</a>`;
+        ${install === 'true' ? `<a class="nav-item" href="javascript:void 0" id="sb-install" data-tip="Instalar app">${icon('download')}<span class="lb">Instalar app</span></a>` : ''}
+        ${item('ajustes', 'Ajustes', 'settings')}
+        <button class="nav-item" id="sb-rail" data-tip="Expandir menu ([)">${icon('panel')}<span class="lb">Recolher menu</span></button>`;
       $('#sb-add').onclick = () => this.quickAdd();
+      $('#sb-rail').onclick = () => this.setRail(!$('.app').classList.contains('rail'));
       const si = $('#sb-install'); if (si) si.onclick = () => this.install();
+      this.setRail($('.app').classList.contains('rail'), false);
     }
     $$('[data-r]', sb).forEach(a => {
       a.classList.toggle('active', a.dataset.r === this.route);
@@ -127,17 +134,28 @@ const App = {
 
     const dock = $('#dock');
     if (!dock.firstElementChild) {
+      dock.dataset.glide = ''; dock.dataset.glideOn = 'active';
       dock.innerHTML = `
         <a href="#/hoje" data-r="hoje" aria-label="Hoje">${icon('home')}</a>
         <a href="#/calendario" data-r="calendario" aria-label="Calendário">${icon('calendar')}</a>
-        <button class="add" id="dock-add" aria-label="Adicionar">${icon('plus')}</button>
         <a href="#/foco" data-r="foco" aria-label="Foco">${icon('timer')}</a>
-        <button id="dock-menu" aria-label="Todas as seções">${icon('grid')}</button>`;
+        <button id="dock-menu" aria-label="Todas as seções">${icon('grid')}</button>
+        <span class="dock-sep" aria-hidden="true"></span>
+        <button class="add" id="dock-add" aria-label="Adicionar">${icon('plus')}</button>`;
       $('#dock-add').onclick = () => this.quickAdd();
       $('#dock-menu').onclick = () => this.menu();
     }
     $$('[data-r]', dock).forEach(a => a.classList.toggle('active', a.dataset.r === this.route));
     $('#dock-menu').classList.toggle('active', !['hoje', 'calendario', 'foco'].includes(this.route));
+    UI.glide(sb); UI.glide(dock);
+  },
+
+  // Animated sidebar: folds into an icon rail (desktop). Kept per device, not synced.
+  setRail(on, save = true) {
+    const app = $('.app'); app.classList.toggle('rail', on);
+    if (save) localStorage.setItem('attom:rail', on ? '1' : '0');
+    $$('#sidebar [data-tip]').forEach(el => { if (on) el.title = el.dataset.tip; else el.removeAttribute('title'); });
+    const t = $('#sb-rail .lb'); if (t) t.textContent = on ? 'Expandir menu' : 'Recolher menu';
   },
 
   menu() {
