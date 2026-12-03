@@ -125,7 +125,7 @@ function seed(d) {
   );
   d.notes.push(
     { id: uid(), kind: 'ideia', title: 'Rotina da manhã', body: 'Acordar 6h\nÁgua + alongamento\n30 min de leitura', tags: ['rotina'], pinned: true, updated: Date.now() },
-    { id: uid(), kind: 'nota', title: 'Bem-vinda ao Attom', body: 'Tudo aqui fica salvo neste aparelho. Exporte um backup em Ajustes de vez em quando.', tags: [], pinned: false, updated: Date.now() }
+    { id: uid(), kind: 'nota', title: 'Bem-vinda ao Attom', body: 'Seus dados ficam salvos neste aparelho. Para ter tudo também no celular ou no PC, ative a sincronização na nuvem em Ajustes.', tags: [], pinned: false, updated: Date.now() }
   );
   d.projects.push({ id: uid(), name: 'Preparação UEMG', desc: 'Plano de estudos até a prova.', color: '#4D6FA8', status: 'andamento', due: '', tasks: [
     { id: uid(), t: 'Montar cronograma semanal', done: true }, { id: uid(), t: 'Resolver 2 provas anteriores', done: false }
