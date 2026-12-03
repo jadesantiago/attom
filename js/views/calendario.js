@@ -129,7 +129,7 @@ Views.calendario = {
       <div class="seg mb" data-kind><button type="button" data-k="tarefa" class="${ev.kind === 'tarefa' ? 'on' : ''}">Tarefa</button><button type="button" data-k="compromisso" class="${ev.kind === 'compromisso' ? 'on' : ''}">Compromisso</button></div>
       <div class="field"><input class="input title-in" name="title" placeholder="O que vai fazer?" value="${esc(ev.title)}"></div>
       <div class="field"><label>Etiqueta</label>${UI.tagChips(ev.tag)}</div>
-      <div class="field"><label>Data</label><input class="input" type="date" name="date" value="${ev.date}"></div>
+      <div class="field"><label>Data</label><input class="input" type="date" name="date" value="${ev.date}" required></div>
       <div class="fields-2">
         <div class="field"><label>Início</label><input class="input" type="time" name="start" value="${ev.start || ''}"></div>
         <div class="field"><label>Fim (bloco de tempo)</label><input class="input" type="time" name="end" value="${ev.end || ''}"></div>

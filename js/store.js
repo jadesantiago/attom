@@ -40,8 +40,10 @@ function defaults() {
     events: [],
     books: [],
     subjects: SUBJECTS_UEMG.slice(),
-    questions: [],
-    topics: [],
+    questions: [],          // legacy question bank (no longer shown)
+    topics: [],             // conteúdos: spaced reviews, sub-topics, notes
+    exercises: [],          // exercise sessions per conteúdo
+    mistakes: [],           // caderno de erros
     pomo: { sessions: [] , timer: null },
     workouts: [],
     workoutLog: [],
@@ -108,11 +110,9 @@ function seed(d) {
     ], added: t },
     { id: uid(), title: 'Trabalho Focado', author: 'Cal Newport', cover: '', status: 'quero', progress: 0, rating: 0, review: '', notes: '', highlights: [], added: t }
   );
-  d.topics.push({ id: uid(), subject: 'Matemática', title: 'Funções do 1º grau', created: t, stage: 0, next: t, history: [] });
-  d.questions.push({
-    id: uid(), subject: 'Matemática', source: 'Exemplo', statement: 'Se f(x) = 2x + 3, qual é o valor de f(4)?',
-    options: ['8', '9', '11', '12', '14'], answer: 2, explanation: 'f(4) = 2·4 + 3 = 11.', attempts: []
-  });
+  d.topics.push({ id: uid(), subject: 'Matemática', title: 'Funções do 1º grau', created: t, stage: 0, next: t, history: [], notes: '', items: [
+    { id: uid(), t: 'Coeficiente angular e linear', done: true }, { id: uid(), t: 'Gráfico e raiz', done: false }
+  ] });
   d.workouts.push({ id: uid(), name: 'Treino A · Pernas', exercises: [
     { id: uid(), name: 'Agachamento livre', gif: '', sets: 4, reps: '10', weight: '', rest: 90 },
     { id: uid(), name: 'Leg press', gif: '', sets: 4, reps: '12', weight: '', rest: 75 },

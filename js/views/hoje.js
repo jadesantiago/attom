@@ -70,7 +70,6 @@ Views.hoje = {
     $$('#h-add', el).forEach(b => b.onclick = () => Views.calendario.edit(null, { date: sel }));
     const hn = $('#h-notif', el); if (hn) hn.onclick = () => Reminders.ensurePermission().then(() => App.render());
     const hi = $('#h-install', el); if (hi) hi.onclick = () => App.install();
-    const nh = $('#h-next-hl', el); if (nh) nh.onclick = () => { this.hlOffset = (this.hlOffset || 0) + 1; App.render(); };
     $$('[data-water]', el).forEach(b => b.onclick = e => { e.preventDefault(); Views.dieta.addWater(+b.dataset.water); App.render(); });
   },
 
@@ -94,17 +93,6 @@ Views.hoje = {
 
   side() {
     const d = Store.data, t = todayISO(), s = d.settings;
-    // highlight of the day (Readwise style daily review)
-    const all = d.books.flatMap(b => b.highlights.map(h => ({ ...h, book: b })));
-    let hl = '';
-    if (all.length) {
-      const seed = diffDays('2026-01-01', t) + (this.hlOffset || 0);
-      const h = all[((seed % all.length) + all.length) % all.length];
-      hl = `<div class="highlight-card mb">
-        <div class="flex between" style="margin-bottom:12px"><span class="lbl">Destaque do dia</span><button class="icon-btn plain sm" id="h-next-hl" aria-label="Outro destaque">${icon('refresh', 'sm')}</button></div>
-        <blockquote>${esc(h.text)}</blockquote>
-        <div class="src">${icon('book', 'sm')}<a href="#/livros/${h.book.id}">${esc(h.book.title)}</a>${h.book.author ? ' · ' + esc(h.book.author) : ''}</div></div>`;
-    }
     const day = d.diet.days[t] || {};
     const water = day.water || 0;
     const focusMin = d.pomo.sessions.filter(x => x.date === t).reduce((a, x) => a + x.min, 0);
@@ -117,7 +105,7 @@ Views.hoje = {
     const left = Math.max(0, Math.ceil((s.water.goal - water) / s.water.cup));
     const row = (href, ic, label, value, unit) =>
       `<a href="${href}">${icon(ic)}<span class="lb">${label}</span><span class="vl">${value}${unit ? `<small> ${unit}</small>` : ''}</span>${icon('right', 'chev')}</a>`;
-    return `${hl}
+    return `
       <a class="water-card" href="#/dieta">
         <div class="glass-sm"><i style="height:${pct * 100}%"></i></div>
         <div class="grow">

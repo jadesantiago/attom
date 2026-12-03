@@ -37,7 +37,35 @@ Views.livros = {
     $$('#b-tabs .chip', el).forEach(c => c.onclick = () => { this.tab = c.dataset.t; App.render(); });
     $('#b-add', el).onclick = () => this.edit(null);
     $('#b-kindle', el).onclick = () => this.kindle();
-    $$('[data-book]', el).forEach(b => b.onclick = () => App.go('livros/' + b.dataset.book));
+    $$('[data-book]', el).forEach(t => {
+      const b = d.books.find(x => x.id === t.dataset.book);
+      t.onclick = () => App.go('livros/' + b.id);
+      t.onkeydown = e => { if (e.key === 'Enter') App.go('livros/' + b.id); };
+      Ctx.bind(t, () => [{ label: 'Abrir', icon: 'book', onSelect: () => App.go('livros/' + b.id) }, ...this.bookMenu(b)], b.title);
+    });
+  },
+
+  bookMenu(b) {
+    return [
+      { label: 'Editar livro', icon: 'edit', onSelect: () => this.edit(b) },
+      { label: 'Trocar capa', icon: 'upload', onSelect: () => this.uploadCover(b) },
+      { label: 'Buscar capa online', icon: 'search', onSelect: () => this.edit(b, { findCover: true }) },
+      ...(b.cover ? [{ label: 'Remover capa', icon: 'x', onSelect: () => { b.cover = ''; Store.save(); App.render(); } }] : []),
+      { sep: true },
+      { label: 'Excluir livro', icon: 'trash', danger: true, onSelect: () => this.remove(b) }
+    ];
+  },
+
+  async uploadCover(b) {
+    const f = await UI.pickFile('image/*'); if (!f) return;
+    b.cover = await Media.put(f); Store.save(); App.render(); UI.toast('Capa atualizada');
+  },
+
+  async remove(b) {
+    if (!await UI.confirm(`Excluir "${b.title}" e ${b.highlights.length ? 'seus ' + b.highlights.length + ' destaques' : 'suas notas'}?`)) return;
+    Store.set(d => d.books = d.books.filter(x => x.id !== b.id));
+    if (App.route === 'livros' && App.params[0]) App.go('livros'); else App.render();
+    UI.toast('Livro excluído');
   },
 
   coverHTML(b) {
@@ -78,9 +106,9 @@ Views.livros = {
       <div class="flex wrap mb">
         <div class="seg" id="bk-status">${Object.entries({ quero: 'Quero ler', lendo: 'Lendo', lido: 'Lido' }).map(([k, l]) => `<button data-s="${k}" class="${b.status === k ? 'on' : ''}">${l}</button>`).join('')}</div>
         <button class="btn sm" id="bk-edit">${icon('edit', 'sm')} Editar</button>
+        <button class="icon-btn sm" id="bk-more" aria-label="Mais ações">${icon('more', 'sm')}</button>
       </div>
-      ${b.status === 'lendo' ? `<div class="card mb"><div class="flex between"><span class="lbl">Progresso</span><b id="bk-pv">${b.progress || 0}%</b></div>
-        <input type="range" min="0" max="100" value="${b.progress || 0}" id="bk-prog" style="width:100%;accent-color:var(--ink)"></div>` : ''}
+      ${b.status === 'lendo' ? `<div class="mb bk-prog">${Fluid.html({ id: 'bk-prog', label: 'Progresso', value: b.progress || 0 })}</div>` : ''}
       <div class="grid two">
         <div>
           <div class="h2">Resenha<button class="btn sm ghost" id="bk-rev">${icon('edit', 'sm')} ${b.review ? 'Editar' : 'Escrever'}</button></div>
@@ -107,7 +135,12 @@ Views.livros = {
       save(); App.render();
     });
     const pr = $('#bk-prog', el);
-    if (pr) { pr.oninput = () => $('#bk-pv', el).textContent = pr.value + '%'; pr.onchange = () => { b.progress = +pr.value; save(); }; }
+    if (pr) Fluid.bind(pr, { onChange: v => {
+      b.progress = v; save();
+      if (v === 100) UI.toast('Chegou ao fim. Marcar como lido?', { label: 'Marcar', fn: () => { b.status = 'lido'; b.finished = todayISO(); save(); App.render(); } });
+    } });
+    $('#bk-more', el).onclick = e => { const r = e.currentTarget.getBoundingClientRect(); Ctx.open(r.right - 4, r.bottom + 4, this.bookMenu(b).slice(1), b.title); };
+    Ctx.bind($('.book-hero .cover', el), () => this.bookMenu(b), b.title);
     $('#bk-notes', el).onchange = e => { b.notes = e.target.value; save(); UI.toast('Notas salvas'); };
     $('#bk-edit', el).onclick = () => this.edit(b);
     $('#bk-rev', el).onclick = () => {
@@ -136,59 +169,77 @@ Views.livros = {
     });
   },
 
-  edit(b) {
-    const isNew = !b;
-    b = b ? { ...b } : { id: uid(), title: '', author: '', cover: '', status: 'quero', progress: 0, rating: 0, review: '', notes: '', highlights: [], added: todayISO() };
+  edit(orig, opts = {}) {
+    const isNew = !orig;
+    const b = orig ? { ...orig } : { id: uid(), title: '', author: '', cover: '', status: 'quero', progress: 0, rating: 0, review: '', notes: '', highlights: [], added: todayISO() };
+    let cover = b.cover || '';
     const s = UI.sheet(`
-      <div class="sheet-head"><h2>${isNew ? 'Adicionar livro' : 'Editar livro'}</h2><button class="icon-btn plain" data-close>${icon('x')}</button></div>
-      ${isNew ? `<div class="field"><label>Buscar (Open Library)</label><div class="input-row"><input class="input" id="ol-q" placeholder="Título ou autor"><button class="btn" id="ol-go">${icon('search', 'sm')}</button></div><div class="search-res" id="ol-res"></div></div><div class="divider"></div>` : ''}
-      <div class="field"><label>Título</label><input class="input" name="title" value="${esc(b.title)}"></div>
-      <div class="field"><label>Autor</label><input class="input" name="author" value="${esc(b.author)}"></div>
+      <div class="sheet-head"><h2>${isNew ? 'Adicionar livro' : 'Editar livro'}</h2><button class="icon-btn plain" data-close aria-label="Fechar">${icon('x')}</button></div>
+      <div class="field"><label>${isNew ? 'Buscar na Open Library' : 'Buscar capa na Open Library'}</label><div class="input-row"><input class="input" id="ol-q" placeholder="Título ou autor" value="${isNew ? '' : esc([b.title, b.author].filter(Boolean).join(' '))}"><button class="btn" id="ol-go" aria-label="Buscar">${icon('search', 'sm')}</button></div><div class="search-res" id="ol-res"></div></div>
+      <div class="divider"></div>
+      <div class="cover-edit">
+        <div class="cv-prev" id="cv-prev"></div>
+        <div class="grow">
+          <div class="field"><label>Título</label><input class="input" name="title" value="${esc(b.title)}"></div>
+          <div class="field"><label>Autor</label><input class="input" name="author" value="${esc(b.author)}"></div>
+        </div>
+      </div>
       <div class="field"><label>Estante</label><select class="select" name="status">${Object.entries({ quero: 'Quero ler', lendo: 'Lendo', lido: 'Lido' }).map(([k, l]) => `<option value="${k}" ${b.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-      <div class="field"><label>Capa (link da imagem)</label><div class="input-row"><input class="input" name="cover" value="${b.cover && !b.cover.startsWith('idb:') ? esc(b.cover) : ''}" placeholder="https://…"><button class="btn" id="cv-up" type="button">${icon('upload', 'sm')}</button></div></div>
-      <div class="sheet-foot">${!isNew ? `<button class="btn danger" data-del>${icon('trash', 'sm')}</button>` : ''}<button class="btn primary" data-save>Salvar</button></div>`);
+      <div class="field"><label>Capa</label>
+        <div class="flex wrap"><button class="btn sm" id="cv-up" type="button">${icon('upload', 'sm')} Enviar imagem</button><button class="btn sm ghost danger" id="cv-rm" type="button">Remover capa</button></div>
+        <input class="input mt-s" id="cv-url" value="${cover && !cover.startsWith('idb:') ? esc(cover) : ''}" placeholder="ou cole o link de uma imagem"></div>
+      <div class="sheet-foot">${!isNew ? `<button class="btn danger" data-del aria-label="Excluir livro">${icon('trash', 'sm')}</button>` : ''}<button class="btn primary" data-save>Salvar</button></div>`, { noFocus: true });
     const el = s.el;
-    let uploaded = b.cover && b.cover.startsWith('idb:') ? b.cover : '';
+    const preview = () => {
+      $('#cv-prev', el).innerHTML = this.coverHTML({ title: $('[name=title]', el).value || 'Sem título', author: $('[name=author]', el).value, cover });
+      Media.hydrate($('#cv-prev', el));
+      $('#cv-rm', el).hidden = !cover;
+    };
+    preview();
+    $('[name=title]', el).addEventListener('input', preview);
+    $('[name=author]', el).addEventListener('input', preview);
+    $('#cv-url', el).addEventListener('change', e => { cover = e.target.value.trim(); preview(); });
     $('#cv-up', el).onclick = async () => {
       const f = await UI.pickFile('image/*'); if (!f) return;
-      uploaded = await Media.put(f); $('[name=cover]', el).value = ''; UI.toast('Capa carregada');
+      cover = await Media.put(f); $('#cv-url', el).value = ''; preview();
     };
-    if (isNew) {
-      const go = async () => {
-        const q = $('#ol-q', el).value.trim(); if (!q) return;
-        const res = $('#ol-res', el); res.innerHTML = '<div class="muted" style="padding:8px">Buscando…</div>';
-        try {
-          const r = await fetch(`https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=8&fields=title,author_name,cover_i`);
-          const j = await r.json();
-          res.innerHTML = j.docs.length ? j.docs.map((x, i) => `<button type="button" data-i="${i}">
-            ${x.cover_i ? `<img src="https://covers.openlibrary.org/b/id/${x.cover_i}-S.jpg" alt="">` : '<img alt="">'}
-            <div><div style="font-weight:600">${esc(x.title)}</div><div class="muted" style="font-size:12.5px">${esc((x.author_name || []).join(', '))}</div></div></button>`).join('')
-            : '<div class="muted" style="padding:8px">Nada encontrado. Preencha à mão.</div>';
-          $$('[data-i]', res).forEach(btn => btn.onclick = () => {
-            const x = j.docs[+btn.dataset.i];
-            $('[name=title]', el).value = x.title || '';
-            $('[name=author]', el).value = (x.author_name || [])[0] || '';
-            $('[name=cover]', el).value = x.cover_i ? `https://covers.openlibrary.org/b/id/${x.cover_i}-L.jpg` : '';
-            res.innerHTML = '';
-          });
-        } catch (e) { res.innerHTML = '<div class="muted" style="padding:8px">Sem conexão. Preencha à mão.</div>'; }
-      };
-      $('#ol-go', el).onclick = go;
-      $('#ol-q', el).onkeydown = e => { if (e.key === 'Enter') go(); };
-    }
+    $('#cv-rm', el).onclick = () => { cover = ''; $('#cv-url', el).value = ''; preview(); };
+    const go = async () => {
+      const q = $('#ol-q', el).value.trim(); if (!q) return;
+      const res = $('#ol-res', el); res.innerHTML = '<div class="muted" style="padding:8px">Buscando…</div>';
+      try {
+        const r = await fetch(`https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=10&fields=title,author_name,cover_i`);
+        const docs = (await r.json()).docs.filter(x => isNew || x.cover_i);
+        res.innerHTML = docs.length ? docs.map((x, i) => `<button type="button" data-i="${i}">
+          ${x.cover_i ? `<img src="https://covers.openlibrary.org/b/id/${x.cover_i}-S.jpg" alt="">` : '<img alt="">'}
+          <div><div style="font-weight:500">${esc(x.title)}</div><div class="muted small">${esc((x.author_name || []).join(', '))}</div></div></button>`).join('')
+          : `<div class="muted" style="padding:8px">${isNew ? 'Nada encontrado. Preencha à mão.' : 'Nenhuma capa encontrada.'}</div>`;
+        $$('[data-i]', res).forEach(btn => btn.onclick = () => {
+          const x = docs[+btn.dataset.i];
+          if (isNew || !$('[name=title]', el).value) $('[name=title]', el).value = x.title || '';
+          if (isNew || !$('[name=author]', el).value) $('[name=author]', el).value = (x.author_name || [])[0] || '';
+          if (x.cover_i) { cover = `https://covers.openlibrary.org/b/id/${x.cover_i}-L.jpg`; $('#cv-url', el).value = cover; }
+          res.innerHTML = ''; preview();
+        });
+      } catch (e) { res.innerHTML = '<div class="muted" style="padding:8px">Sem conexão. Preencha à mão.</div>'; }
+    };
+    $('#ol-go', el).onclick = go;
+    $('#ol-q', el).onkeydown = e => { if (e.key === 'Enter') go(); };
+    if (opts.findCover) go();
+    if (innerWidth > 700) setTimeout(() => (isNew || opts.findCover ? $('#ol-q', el) : $('[name=title]', el)).focus(), 50);
     $('[data-save]', el).onclick = () => {
       const f = UI.form(el);
       if (!f.title) { $('[name=title]', el).focus(); return; }
-      Object.assign(b, { title: f.title, author: f.author, status: f.status, cover: f.cover || uploaded });
-      if (b.status === 'lido' && !b.finished) b.finished = todayISO();
+      cover = $('#cv-url', el).value.trim() || (cover.startsWith('idb:') ? cover : '');
+      Object.assign(b, { title: f.title, author: f.author, status: f.status, cover });
+      if (b.status === 'lido' && !b.finished) { b.finished = todayISO(); b.progress = 100; }
+      if (b.status === 'lendo' && !b.started) b.started = todayISO();
       Store.set(d => { const i = d.books.findIndex(x => x.id === b.id); i >= 0 ? d.books[i] = b : d.books.push(b); });
       s.close(); App.render();
+      UI.toast(isNew ? 'Livro adicionado' : 'Livro salvo');
     };
     const del = $('[data-del]', el);
-    if (del) del.onclick = async () => {
-      if (!await UI.confirm(`Excluir "${b.title}" e seus destaques?`)) return;
-      Store.set(d => d.books = d.books.filter(x => x.id !== b.id)); s.close(); App.go('livros');
-    };
+    if (del) del.onclick = () => { s.close(); this.remove(orig); };
   },
 
   /* ---------- Kindle ---------- */

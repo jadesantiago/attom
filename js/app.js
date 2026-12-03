@@ -88,9 +88,10 @@ const App = {
     try { Views[route].render(page, params); }
     catch (e) { console.error(e); page.innerHTML = UI.empty('Algo deu errado', String(e.message || e)); }
     Media.hydrate(page);
+    UI.enhance(page);
     UI.glide(page);
     this.refreshChrome();
-    Ctx.close(true);
+    Ctx.close(true); Morph.close(true); DatePick.close(true);
     if (nav && !same) { window.scrollTo(0, 0); Reveal.run(page); }
     else { window.scrollTo(0, y); Reveal.stop(); }
     document.title = route === 'hoje' ? 'Attom' : `${Views[route].title} · Attom`;
@@ -173,7 +174,7 @@ const App = {
     const opts = [
       ['tarefa', 'Tarefa', 'check'], ['compromisso', 'Compromisso', 'calendar'], ['nota', 'Nota', 'note'],
       ['ideia', 'Ideia', 'bulb'], ['compra', 'Item de compra', 'cart'], ['livro', 'Livro', 'book'],
-      ['questao', 'Questão', 'study'], ['agua', `Água +${Store.data.settings.water.cup} ml`, 'drop']
+      ['conteudo', 'Conteúdo de estudo', 'study'], ['agua', `Água +${Store.data.settings.water.cup} ml`, 'drop']
     ];
     const s = UI.sheet(`
       <div class="sheet-head"><h2>Adicionar</h2><button class="icon-btn plain" data-close>${icon('x')}</button></div>
@@ -185,7 +186,7 @@ const App = {
       else if (k === 'nota' || k === 'ideia') Views.notas.edit(null, k);
       else if (k === 'compra') Views.compras.edit(null);
       else if (k === 'livro') Views.livros.edit(null);
-      else if (k === 'questao') Views.estudos.editQuestion(null);
+      else if (k === 'conteudo') Views.estudos.editTopic(null);
       else if (k === 'agua') Views.dieta.addWater(Store.data.settings.water.cup);
     });
   }

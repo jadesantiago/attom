@@ -26,19 +26,21 @@ const UI = {
     sh.setAttribute('role', 'dialog'); sh.setAttribute('aria-modal', 'true');
     sh.innerHTML = html;
     root.append(bd, sh);
+    UI.enhance(sh);
     UI.glide(sh);
     document.body.style.overflow = 'hidden';
     const close = () => {
+      Morph.close(true); DatePick.close(true);
       bd.remove(); sh.remove();
       if (!root.children.length) document.body.style.overflow = '';
       opts.onClose && opts.onClose();
       document.removeEventListener('keydown', onKey);
     };
-    const onKey = e => { if (e.key === 'Escape' && root.lastElementChild === sh) close(); };
+    const onKey = e => { if (e.key === 'Escape' && root.lastElementChild === sh && !Morph.el && !DatePick.el) close(); };
     document.addEventListener('keydown', onKey);
     if (!opts.sticky) bd.onclick = close;
     $$('[data-close]', sh).forEach(b => b.onclick = close);
-    const first = sh.querySelector('input:not([type=checkbox]):not([type=file]), textarea');
+    const first = sh.querySelector('input:not([type=checkbox]):not([type=file]):not([type=hidden]), textarea');
     if (first && !opts.noFocus && window.innerWidth > 700) setTimeout(() => first.focus(), 50);
     return { el: sh, close };
   },
@@ -193,6 +195,14 @@ const UI = {
         }
       }, 0);
     }, true);
+  },
+
+  /* Swap native controls for the app's own: every select.select becomes a morph select and every
+     date input a popover calendar. The native element stays (hidden) and keeps the value, so forms,
+     .value reads and change handlers work unchanged. */
+  enhance(root) {
+    $$('select.select', root).forEach(s => Morph.attach(s));
+    $$('input[type=date]', root).forEach(i => DatePick.attach(i));
   },
 
   chipVal(root, name) { const c = $(`[data-chips="${name}"] .chip.on`, root); return c ? c.dataset.val : null; },
@@ -361,7 +371,7 @@ const Ctx = {
    an 8px blur as they enter the viewport, once, lightly staggered. Blocks already on screen and
    re-renders after an action never animate, so nothing flashes. */
 const Reveal = {
-  SEL: '.task, .tl-item, .row, .note-card, .proj, .ex-row, .hl, .shop-item, .card, .highlight-card, .water-card, .glance, .q-card, .month, .countdown, .h2, .section-label, .empty, .shelf, .grid.cards > *',
+  SEL: '.task, .tl-item, .row, .note-card, .proj, .ex-row, .hl, .shop-item, .card, .water-card, .glance, .err, .subj-grid, .month, .countdown, .h2, .section-label, .empty, .shelf, .grid.cards > *',
   io: null,
   run(root) {
     this.stop();
@@ -386,4 +396,317 @@ const Reveal = {
     late.forEach(el => this.io.observe(el));
   },
   stop() { if (this.io) { this.io.disconnect(); this.io = null; } }
+};
+
+/* Morph select (beUI Morph Select): the trigger grows into the list as one surface, then folds back.
+   Attached to every select.select by UI.enhance; the native select stays hidden and keeps the value. */
+const Morph = {
+  el: null, sel: null,
+  attach(sel) {
+    if (sel._btn) return;
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'mselect';
+    btn.setAttribute('aria-haspopup', 'listbox'); btn.setAttribute('aria-expanded', 'false');
+    if (sel.style.cssText) btn.style.cssText = sel.style.cssText;
+    const lab = (sel.closest('.field') && $(':scope > label', sel.closest('.field'))) || (sel.closest('.setting') && $('.t', sel.closest('.setting')));
+    const name = lab ? lab.textContent.trim() : '';
+    btn.innerHTML = `<span class="mv"></span>${icon('down', 'sm')}`;
+    sel.after(btn); sel.hidden = true; sel.tabIndex = -1;
+    const sync = () => {
+      const o = sel.options[sel.selectedIndex];
+      $('.mv', btn).textContent = o ? o.text : '';
+      btn.setAttribute('aria-label', (name ? name + ': ' : '') + (o ? o.text : ''));
+    };
+    sel._btn = btn; sel._sync = sync; sync();
+    sel.addEventListener('change', sync);
+    btn.addEventListener('click', () => this.sel === sel ? this.close() : this.open(sel));
+    btn.addEventListener('keydown', e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); this.open(sel); } });
+  },
+  open(sel) {
+    this.close(true);
+    const btn = sel._btn, r = btn.getBoundingClientRect(), cur = sel.selectedIndex, opts = [...sel.options];
+    const p = document.createElement('div');
+    p.className = 'morph';
+    p.innerHTML = `<div class="mh"><span class="mv"></span>${icon('down', 'sm')}</div>
+      <div class="ml" role="listbox" aria-label="${esc(btn.getAttribute('aria-label') || '')}">${opts.map((o, i) =>
+        `<button type="button" role="option" class="mi ${i === cur ? 'on' : ''}" aria-selected="${i === cur}" data-i="${i}" tabindex="-1" ${o.disabled ? 'disabled' : ''}><span>${esc(o.text)}</span>${icon('check', 'sm')}</button>`).join('')}</div>`;
+    $('.mh .mv', p).textContent = opts[cur] ? opts[cur].text : '';
+    p.style.minWidth = r.width + 'px';
+    document.body.appendChild(p);
+    // measure the open size, then start from the trigger's box and grow into it
+    const W = Math.min(Math.max(r.width, p.offsetWidth), innerWidth - 16), full = p.offsetHeight;
+    const below = innerHeight - r.top - 8, above = r.bottom - 8;
+    const up = full > below && above > below, H = Math.min(full, up ? above : below);
+    const ml = $('.ml', p), onEl = $('.mi.on', p);
+    if (onEl && H < full) { p.style.height = H + 'px'; ml.scrollTop = onEl.offsetTop - ml.offsetTop - (ml.clientHeight - onEl.offsetHeight) / 2; }
+    Object.assign(p.style, { minWidth: '0', width: r.width + 'px', height: r.height + 'px', left: Math.max(8, Math.min(r.left, innerWidth - W - 8)) + 'px' });
+    if (up) { p.classList.add('up'); p.style.bottom = (innerHeight - r.bottom) + 'px'; } else p.style.top = r.top + 'px';
+    btn.classList.add('open'); btn.setAttribute('aria-expanded', 'true');
+    void p.offsetWidth;
+    p.classList.add('open');
+    Object.assign(p.style, { width: W + 'px', height: H + 'px' });
+    this.el = p; this.sel = sel;
+
+    const items = $$('.mi:not(:disabled)', p);
+    const focus = b => b && b.focus();
+    p.addEventListener('click', e => {
+      const b = e.target.closest('.mi'); if (b) return this.pick(+b.dataset.i);
+      if (e.target.closest('.mh')) this.close();
+    });
+    p.addEventListener('keydown', e => {
+      const i = items.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown') { e.preventDefault(); focus(items[Math.min(items.length - 1, i + 1)]); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); focus(items[Math.max(0, i - 1)]); }
+      else if (e.key === 'Home') { e.preventDefault(); focus(items[0]); }
+      else if (e.key === 'End') { e.preventDefault(); focus(items[items.length - 1]); }
+      else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); this.close(); }
+      else if (e.key.length === 1 && e.key !== ' ') {          // typeahead
+        const k = e.key.toLowerCase(), hit = b => b.textContent.trim().toLowerCase().startsWith(k);
+        focus(items.find((b, n) => n > i && hit(b)) || items.find(hit));
+      }
+    });
+    const start = items.find(b => +b.dataset.i === cur) || items[0];
+    if (start) start.focus({ preventScroll: true });
+    setTimeout(() => {
+      if (this.el !== p) return;
+      this._out = e => { if (!p.contains(e.target) && !btn.contains(e.target)) this.close(); };
+      this._scroll = e => { if (!(e.target instanceof Node) || !p.contains(e.target)) this.close(true); };
+      this._resize = () => this.close(true);
+      document.addEventListener('pointerdown', this._out, true);
+      addEventListener('scroll', this._scroll, true);
+      addEventListener('resize', this._resize);
+    }, 0);
+  },
+  pick(i) {
+    const sel = this.sel, p = this.el; if (!sel) return;
+    const changed = sel.selectedIndex !== i;
+    sel.selectedIndex = i; sel._sync();
+    $('.mh .mv', p).textContent = sel.options[i].text;
+    $$('.mi', p).forEach(b => { const on = +b.dataset.i === i; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+    this.close();
+    if (changed) sel.dispatchEvent(new Event('change', { bubbles: true }));
+  },
+  close(now = false) {
+    const p = this.el; if (!p) return;
+    const btn = this.sel._btn;
+    this.el = this.sel = null;
+    document.removeEventListener('pointerdown', this._out, true);
+    removeEventListener('scroll', this._scroll, true); removeEventListener('resize', this._resize);
+    btn.setAttribute('aria-expanded', 'false');
+    btn.classList.remove('open');            // the folding panel still covers it, and it can take focus again
+    if (p.contains(document.activeElement) && btn.isConnected) btn.focus({ preventScroll: true });
+    const done = () => p.remove();
+    if (now || !btn.isConnected || matchMedia('(prefers-reduced-motion: reduce)').matches) return done();
+    const r = btn.getBoundingClientRect();
+    p.classList.remove('open'); p.classList.add('closing');
+    Object.assign(p.style, { width: r.width + 'px', height: r.height + 'px' });
+    setTimeout(done, 240);
+  }
+};
+
+/* Date picker (beUI Date Range Picker, single mode): a popover calendar that closes on pick.
+   Attached to every input[type=date] by UI.enhance; the input becomes hidden and keeps the ISO value. */
+const DatePick = {
+  el: null, inp: null, view: '', focus: '', mode: 'days',
+  label(iso) { const d = parseISO(iso); return `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)} ${d.getFullYear()}`; },
+  attach(inp) {
+    if (inp._dpBtn) return;
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'dselect';
+    btn.setAttribute('aria-haspopup', 'dialog'); btn.setAttribute('aria-expanded', 'false');
+    btn.innerHTML = `${icon('calendar', 'sm')}<span class="dv"></span>${icon('down', 'sm')}`;
+    const lab = inp.closest('.field') && $(':scope > label', inp.closest('.field'));
+    const name = lab ? lab.textContent.trim() : 'Data';
+    inp.after(btn); inp.type = 'hidden';
+    const sync = () => {
+      const v = inp.value;
+      $('.dv', btn).textContent = v ? this.label(v) : 'Sem data';
+      btn.classList.toggle('empty', !v);
+      btn.setAttribute('aria-label', `${name}: ${v ? fmtDate(v) + ' de ' + v.slice(0, 4) : 'sem data'}`);
+    };
+    inp._dpBtn = btn; inp._sync = sync; sync();
+    btn.addEventListener('click', () => this.inp === inp ? this.close() : this.open(inp));
+    btn.addEventListener('keydown', e => { if (e.key === 'ArrowDown') { e.preventDefault(); this.open(inp); } });
+  },
+  open(inp) {
+    this.close(true);
+    const btn = inp._dpBtn, v = inp.value || todayISO();
+    this.inp = inp; this.focus = v; this.view = v.slice(0, 7); this.mode = 'days';
+    const p = document.createElement('div');
+    p.className = 'dp'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Escolher data');
+    document.body.appendChild(p); this.el = p;
+    this.draw();
+    const r = btn.getBoundingClientRect(), w = p.offsetWidth, h = p.offsetHeight;
+    const below = innerHeight - r.bottom - 8, up = h + 6 > below && r.top - 8 > below;
+    const left = Math.max(8, Math.min(r.left, innerWidth - w - 8));
+    p.style.left = left + 'px';
+    p.style.top = (up ? Math.max(8, r.top - h - 6) : Math.max(8, Math.min(r.bottom + 6, innerHeight - h - 8))) + 'px';
+    p.style.transformOrigin = `${Math.min(w, Math.max(0, r.left + 24 - left))}px ${up ? '100%' : '0'}`;
+    btn.classList.add('open'); btn.setAttribute('aria-expanded', 'true');
+    p.addEventListener('click', e => this.onClick(e));
+    p.addEventListener('keydown', e => this.onKey(e));
+    this.focusDay();
+    setTimeout(() => {
+      if (this.el !== p) return;
+      this._out = e => { if (!p.contains(e.target) && !btn.contains(e.target)) this.close(); };
+      this._scroll = e => { if (!(e.target instanceof Node) || !p.contains(e.target)) this.close(true); };
+      this._resize = () => this.close(true);
+      document.addEventListener('pointerdown', this._out, true);
+      addEventListener('scroll', this._scroll, true);
+      addEventListener('resize', this._resize);
+    }, 0);
+  },
+  draw(dir = 0) {
+    const p = this.el, t = todayISO(), [y, m] = this.view.split('-').map(Number);
+    const nav = (n, a, b) => `<div class="dp-nav"><button type="button" class="icon-btn plain sm" data-step="-${n}" aria-label="${a}">${icon('left', 'sm')}</button><button type="button" class="icon-btn plain sm" data-step="${n}" aria-label="${b}">${icon('right', 'sm')}</button></div>`;
+    const foot = `<div class="dp-foot"><button type="button" class="btn sm ghost" data-today>Hoje</button>${this.inp.required ? '' : '<button type="button" class="btn sm ghost" data-clear>Limpar</button>'}</div>`;
+    if (this.mode === 'months') {
+      p.innerHTML = `<div class="dp-head"><button type="button" class="dp-title" data-mode aria-label="Voltar aos dias">${y}${icon('down', 'sm')}</button>${nav(12, 'Ano anterior', 'Próximo ano')}</div>
+        <div class="dp-months ${dir ? (dir > 0 ? 'nx' : 'pv') : ''}" data-glide data-glide-on="sel">${MONTHS.map((n, i) => {
+          const ym = `${y}-${pad(i + 1)}`;
+          return `<button type="button" data-m="${i}" class="${i + 1 === m ? 'sel' : ''} ${ym === t.slice(0, 7) ? 'today' : ''}">${n.slice(0, 3)}</button>`;
+        }).join('')}</div>${foot}`;
+      UI.glide(p);
+      return;
+    }
+    const first = new Date(y, m - 1, 1), start = addDays(toISO(first), -first.getDay());
+    const sel = this.inp.value, min = this.inp.min || '', max = this.inp.max || '';
+    const name = MONTHS[m - 1];
+    p.innerHTML = `<div class="dp-head"><button type="button" class="dp-title" data-mode aria-label="Escolher mês e ano">${name[0].toUpperCase() + name.slice(1)} ${y}${icon('down', 'sm')}</button>${nav(1, 'Mês anterior', 'Próximo mês')}</div>
+      <div class="dp-dow" aria-hidden="true">${DOW1.map(x => `<span>${x}</span>`).join('')}</div>
+      <div class="dp-grid ${dir ? (dir > 0 ? 'nx' : 'pv') : ''}" data-glide data-glide-on="sel">${[...Array(42)].map((_, i) => {
+        const c = addDays(start, i);
+        if (c.slice(0, 7) !== this.view) return '<span class="blank"></span>';
+        const dis = (min && c < min) || (max && c > max);
+        return `<button type="button" data-d="${c}" class="${c === sel ? 'sel' : ''} ${c === t ? 'today' : ''}" tabindex="${c === this.focus ? 0 : -1}" ${dis ? 'disabled' : ''} aria-label="${fmtDate(c)}${c === t ? ', hoje' : ''}" aria-pressed="${c === sel}">${+c.slice(8)}</button>`;
+      }).join('')}</div>${foot}`;
+    UI.glide(p);
+  },
+  onClick(e) {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    if (b.dataset.d) return this.pick(b.dataset.d, b);
+    if (b.dataset.step) {
+      const [y, m] = this.view.split('-').map(Number), n = +b.dataset.step;
+      this.view = toISO(new Date(y, m - 1 + n, 1)).slice(0, 7);
+      this.focus = this.clampDay(this.focus);
+      this.draw(Math.sign(n)); $(`[data-step="${n}"]`, this.el).focus({ preventScroll: true });
+      return;
+    }
+    if ('mode' in b.dataset) { this.mode = this.mode === 'days' ? 'months' : 'days'; this.draw(); $('[data-mode]', this.el).focus({ preventScroll: true }); return; }
+    if (b.dataset.m) {
+      $$('[data-m]', this.el).forEach(x => x.classList.toggle('sel', x === b));
+      this.view = `${this.view.slice(0, 4)}-${pad(+b.dataset.m + 1)}`;
+      this.focus = this.clampDay(this.focus);
+      setTimeout(() => { if (!this.el) return; this.mode = 'days'; this.draw(); this.focusDay(); }, 160);
+      return;
+    }
+    if ('today' in b.dataset) return this.pick(todayISO());
+    if ('clear' in b.dataset) return this.pick('');
+  },
+  clampDay(iso) {
+    const [y, m] = this.view.split('-').map(Number), last = new Date(y, m, 0).getDate();
+    return `${this.view}-${pad(Math.min(+iso.slice(8), last))}`;
+  },
+  onKey(e) {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return this.close(); }
+    if (e.key === 'Tab') {                                     // keep focus inside the popover
+      const f = $$('button:not(:disabled)', this.el).filter(x => x.tabIndex !== -1);
+      const i = f.indexOf(document.activeElement);
+      e.preventDefault(); f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
+      return;
+    }
+    if (!e.target.closest('[data-d]')) return;
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+    if (step) { e.preventDefault(); this.moveFocus(addDays(this.focus, step)); }
+    else if (e.key === 'PageUp' || e.key === 'PageDown') {
+      e.preventDefault();
+      const d = parseISO(this.focus); d.setDate(1); d.setMonth(d.getMonth() + (e.key === 'PageUp' ? -1 : 1));
+      this.view = toISO(d).slice(0, 7); this.moveFocus(this.clampDay(this.focus));
+    }
+  },
+  moveFocus(iso) {
+    const old = this.view; this.focus = iso;
+    if (iso.slice(0, 7) !== this.view || $(`[data-d="${iso}"]`, this.el) === null) { this.view = iso.slice(0, 7); this.draw(iso.slice(0, 7) > old ? 1 : -1); }
+    else $$('[data-d]', this.el).forEach(x => x.tabIndex = x.dataset.d === iso ? 0 : -1);
+    this.focusDay();
+  },
+  focusDay() {
+    const b = this.el && ($(`[data-d="${this.focus}"]`, this.el) || $('[data-step]', this.el));
+    if (b) b.focus({ preventScroll: true });
+  },
+  pick(iso, b) {
+    const inp = this.inp, p = this.el;
+    if (b) $$('.dp-grid > button', p).forEach(x => x.classList.toggle('sel', x === b));
+    const changed = inp.value !== iso;
+    inp.value = iso; inp._sync();
+    if (changed) { inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); }
+    setTimeout(() => { if (this.el === p) this.close(); }, b ? 220 : 0);   // let the pill land first
+  },
+  close(now = false) {
+    const p = this.el; if (!p) return;
+    const btn = this.inp._dpBtn;
+    this.el = this.inp = null;
+    document.removeEventListener('pointerdown', this._out, true);
+    removeEventListener('scroll', this._scroll, true); removeEventListener('resize', this._resize);
+    btn.classList.remove('open'); btn.setAttribute('aria-expanded', 'false');
+    if (p.contains(document.activeElement) && btn.isConnected) btn.focus({ preventScroll: true });
+    if (now || matchMedia('(prefers-reduced-motion: reduce)').matches) return p.remove();
+    p.classList.add('out'); setTimeout(() => p.remove(), 140);
+  }
+};
+
+/* Fluid slider (beUI Fluid Range Slider): no thumb; the fill slides under the label and value and
+   flips their color where it passes. Drag, tap, or arrow keys; touch only takes horizontal drags. */
+const Fluid = {
+  html({ id, label, value = 0, min = 0, max = 100, step = 1, format = v => v + '%' }) {
+    const row = `<div class="fl-row"><span class="fl-l">${esc(label)}</span><span class="fl-v">${esc(format(value))}</span></div>`;
+    return `<div class="fluid" id="${id}" role="slider" tabindex="0" aria-label="${esc(label)}" aria-valuemin="${min}" aria-valuemax="${max}" aria-valuenow="${value}" aria-valuetext="${esc(format(value))}"
+      data-min="${min}" data-max="${max}" data-step="${step}" style="--p:${(value - min) / (max - min) * 100}%">${row}<div class="fl-fill" aria-hidden="true">${row}</div></div>`;
+  },
+  bind(el, { format = v => v + '%', onInput, onChange } = {}) {
+    const min = +el.dataset.min, max = +el.dataset.max, step = +el.dataset.step || 1;
+    let v = +el.getAttribute('aria-valuenow');
+    const set = (nv, commit) => {
+      nv = Math.min(max, Math.max(min, Math.round(nv / step) * step));
+      if (nv !== v) {
+        v = nv;
+        el.style.setProperty('--p', (v - min) / (max - min) * 100 + '%');
+        $$('.fl-v', el).forEach(s => s.textContent = format(v));
+        el.setAttribute('aria-valuenow', v); el.setAttribute('aria-valuetext', format(v));
+        onInput && onInput(v);
+      }
+      if (commit) onChange && onChange(v);
+    };
+    const at = x => { const r = el.getBoundingClientRect(); return min + (x - r.left) / r.width * (max - min); };
+    let drag = null;
+    el.addEventListener('pointerdown', e => {
+      if (e.button) return;
+      drag = { x: e.clientX, y: e.clientY, from: v, live: e.pointerType !== 'touch' };
+      if (drag.live) { el.setPointerCapture(e.pointerId); set(at(e.clientX)); }
+    });
+    el.addEventListener('pointermove', e => {
+      if (!drag) return;
+      if (!drag.live) {                                       // touch: start only on a horizontal drag
+        const dx = Math.abs(e.clientX - drag.x), dy = Math.abs(e.clientY - drag.y);
+        if (dy > 8 && dy > dx) { drag = null; return; }
+        if (dx < 6) return;
+        drag.live = true; el.setPointerCapture(e.pointerId);
+      }
+      el.classList.add('drag'); set(at(e.clientX));
+    });
+    const end = e => {
+      if (!drag) return;
+      if (!drag.live && e.type === 'pointerup') set(at(e.clientX));   // a tap
+      const from = drag.from; drag = null; el.classList.remove('drag');
+      if (e.type === 'pointerup' && v !== from) onChange && onChange(v);
+    };
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+    el.addEventListener('keydown', e => {
+      const big = Math.max(step, (max - min) / 10);
+      const k = { ArrowRight: step, ArrowUp: step, ArrowLeft: -step, ArrowDown: -step, PageUp: big, PageDown: -big }[e.key];
+      if (k) { e.preventDefault(); set(v + k, true); }
+      else if (e.key === 'Home') { e.preventDefault(); set(min, true); }
+      else if (e.key === 'End') { e.preventDefault(); set(max, true); }
+    });
+  }
 };

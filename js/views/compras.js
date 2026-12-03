@@ -74,9 +74,14 @@ Views.compras = {
     const sh = UI.sheet(`<div class="sheet-head"><h2>${isNew ? 'Novo item' : 'Item'}</h2><button class="icon-btn plain" data-close>${icon('x')}</button></div>
       <div class="fields-2"><div class="field"><label>Item</label><input class="input" name="name" value="${esc(x.name)}"></div>
       <div class="field"><label>Quantidade</label><input class="input" name="qty" value="${esc(x.qty)}"></div></div>
-      <div class="field"><label>Categoria</label><div class="chips" data-chips="cat">${Object.entries(SHOP_CATS).map(([k, [l, e]]) => `<button type="button" class="chip ${x.cat === k ? 'on' : ''}" data-val="${k}">${icon(e, 'sm')}${l}</button>`).join('')}</div></div>
+      <div class="field"><label>Categoria <span class="cat-name" id="cat-name">${SHOP_CATS[x.cat] ? SHOP_CATS[x.cat][0] : ''}</span></label>
+        <div class="chips icons" data-chips="cat" data-glide role="radiogroup" aria-label="Categoria">${Object.entries(SHOP_CATS).map(([k, [l, e]]) => `<button type="button" class="chip icon-chip ${x.cat === k ? 'on' : ''}" data-val="${k}" title="${l}" aria-label="${l}" role="radio" aria-checked="${x.cat === k}">${icon(e)}</button>`).join('')}</div></div>
       <div class="sheet-foot">${!isNew ? `<button class="btn danger" data-del>${icon('trash', 'sm')}</button>` : ''}<button class="btn primary" data-s>Salvar</button></div>`);
     UI.bindChips(sh.el, 'cat');
+    $$('[data-chips="cat"] .chip', sh.el).forEach(c => c.addEventListener('click', () => {
+      $('#cat-name', sh.el).textContent = c.title;
+      $$('[data-chips="cat"] .chip', sh.el).forEach(y => y.setAttribute('aria-checked', y === c));
+    }));
     $('[data-s]', sh.el).onclick = () => {
       const f = UI.form(sh.el); if (!f.name) return;
       Object.assign(x, f, { cat: UI.chipVal(sh.el, 'cat') || 'outros' });
