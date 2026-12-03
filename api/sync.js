@@ -9,6 +9,8 @@
 import { get, put, BlobPreconditionFailedError } from '@vercel/blob';
 
 const MAX = 3_500_000; // bytes of JSON
+// Reads can report a weak ETag (W/"abc") while conditional writes need the strong form ("abc").
+const strong = e => String(e || '').replace(/^W\//, '');
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -21,7 +23,7 @@ export default async function handler(req, res) {
       const r = await get(pathname, { access: 'private', useCache: false });
       if (!r || r.statusCode !== 200) return res.status(404).json({ error: 'not-found' });
       const text = await new Response(r.stream).text();
-      res.setHeader('x-sync-etag', r.blob.etag);
+      res.setHeader('x-sync-etag', strong(r.blob.etag));
       res.setHeader('Content-Type', 'application/json');
       return res.status(200).send(text);
     }
@@ -34,13 +36,13 @@ export default async function handler(req, res) {
       const text = JSON.stringify({ v: 1, iv: body.iv, data: body.data, z: !!body.z });
       if (text.length > MAX) return res.status(413).json({ error: 'too-large' });
 
-      const ifMatch = String(req.headers['x-if-match'] || '');
+      const ifMatch = strong(req.headers['x-if-match']);
       const opts = { access: 'private', contentType: 'application/json', addRandomSuffix: false, cacheControlMaxAge: 60 };
       if (ifMatch && ifMatch !== 'none') opts.ifMatch = ifMatch;   // update: only if unchanged since read
       else opts.allowOverwrite = false;                             // create: fail if someone created it first
 
       const blob = await put(pathname, text, opts);
-      return res.status(200).json({ ok: true, etag: blob.etag });
+      return res.status(200).json({ ok: true, etag: strong(blob.etag) });
     }
 
     res.setHeader('Allow', 'GET, PUT');
