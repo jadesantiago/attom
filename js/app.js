@@ -100,28 +100,41 @@ const App = {
     };
   },
 
+  // Sidebar and dock are built once; later calls only move the active state and update counts,
+  // so navigating never repaints them.
   refreshChrome() {
     const c = this.counts();
-    const sb = $('#sidebar');
-    sb.innerHTML = `<div class="brand"><img src="icons/icon-192.png" alt="">Attom</div>
-      <button class="btn primary" style="margin:0 4px 10px" id="sb-add">${icon('plus', 'sm')} Adicionar <span class="kbd" style="border-color:rgba(255,255,255,.25);color:inherit;opacity:.6">N</span></button>
-      ${NAV.map(g => `${g.group ? `<div class="nav-group">${g.group}</div>` : ''}${g.items.map(([r, l, i]) =>
-        `<a class="nav-item ${this.route === r ? 'active' : ''}" href="#/${r}">${icon(i)}${l}${c[r] ? `<span class="count">${c[r]}</span>` : ''}</a>`).join('')}`).join('')}
-      <div class="spacer"></div>
-      ${!this.isStandalone() ? `<a class="nav-item" href="javascript:void 0" id="sb-install">${icon('download')}Instalar app</a>` : ''}
-      <a class="nav-item ${this.route === 'ajustes' ? 'active' : ''}" href="#/ajustes">${icon('settings')}Ajustes</a>`;
-    $('#sb-add').onclick = () => this.quickAdd();
-    const si = $('#sb-install'); if (si) si.onclick = () => this.install();
+    const sb = $('#sidebar'), install = String(!this.isStandalone());
+    if (sb.dataset.install !== install) {
+      sb.dataset.install = install;
+      sb.innerHTML = `<div class="brand"><img src="icons/icon-192.png" alt="">Attom</div>
+        <button class="btn primary" style="margin:0 4px 8px" id="sb-add">${icon('plus', 'sm')} Adicionar <span class="kbd" style="border-color:rgba(255,255,255,.25);color:inherit;opacity:.6">N</span></button>
+        ${NAV.map(g => `${g.group ? `<div class="nav-group">${g.group}</div>` : ''}${g.items.map(([r, l, i]) =>
+          `<a class="nav-item" data-r="${r}" href="#/${r}">${icon(i)}${l}<span class="count"></span></a>`).join('')}`).join('')}
+        <div class="spacer"></div>
+        ${install === 'true' ? `<a class="nav-item" href="javascript:void 0" id="sb-install">${icon('download')}Instalar app</a>` : ''}
+        <a class="nav-item" data-r="ajustes" href="#/ajustes">${icon('settings')}Ajustes</a>`;
+      $('#sb-add').onclick = () => this.quickAdd();
+      const si = $('#sb-install'); if (si) si.onclick = () => this.install();
+    }
+    $$('[data-r]', sb).forEach(a => {
+      a.classList.toggle('active', a.dataset.r === this.route);
+      const n = $('.count', a); if (n) n.textContent = c[a.dataset.r] || '';
+    });
 
-    const inMenu = !['hoje', 'calendario', 'foco'].includes(this.route);
-    $('#dock').innerHTML = `
-      <a href="#/hoje" class="${this.route === 'hoje' ? 'active' : ''}" aria-label="Hoje">${icon('home')}</a>
-      <a href="#/calendario" class="${this.route === 'calendario' ? 'active' : ''}" aria-label="Calendário">${icon('calendar')}</a>
-      <button class="add" id="dock-add" aria-label="Adicionar">${icon('plus')}</button>
-      <a href="#/foco" class="${this.route === 'foco' ? 'active' : ''}" aria-label="Foco">${icon('timer')}</a>
-      <button id="dock-menu" class="${inMenu ? 'active' : ''}" aria-label="Todas as seções">${icon('grid')}</button>`;
-    $('#dock-add').onclick = () => this.quickAdd();
-    $('#dock-menu').onclick = () => this.menu();
+    const dock = $('#dock');
+    if (!dock.firstElementChild) {
+      dock.innerHTML = `
+        <a href="#/hoje" data-r="hoje" aria-label="Hoje">${icon('home')}</a>
+        <a href="#/calendario" data-r="calendario" aria-label="Calendário">${icon('calendar')}</a>
+        <button class="add" id="dock-add" aria-label="Adicionar">${icon('plus')}</button>
+        <a href="#/foco" data-r="foco" aria-label="Foco">${icon('timer')}</a>
+        <button id="dock-menu" aria-label="Todas as seções">${icon('grid')}</button>`;
+      $('#dock-add').onclick = () => this.quickAdd();
+      $('#dock-menu').onclick = () => this.menu();
+    }
+    $$('[data-r]', dock).forEach(a => a.classList.toggle('active', a.dataset.r === this.route));
+    $('#dock-menu').classList.toggle('active', !['hoje', 'calendario', 'foco'].includes(this.route));
   },
 
   menu() {

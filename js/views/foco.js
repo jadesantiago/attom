@@ -49,14 +49,15 @@ Views.foco = {
     const maxW = Math.max(60, ...wk);
     const labels = [...new Set([...eventsOn(today).filter(e => !isDone(e, today)).map(e => e.title), ...d.subjects])];
     const modeName = { focus: 'Foco', short: 'Pausa curta', long: 'Pausa longa' };
+    const left0 = Foco.left(), off0 = 282.74 * (1 - left0 / Foco.dur(t.mode));
 
     el.innerHTML = `
       ${UI.head('Foco', 'Pomodoro', `<button class="icon-btn" id="f-set" aria-label="Configurar">${icon('settings')}</button>`)}
       <div class="grid two" style="align-items:start">
         <div class="card white focus-wrap">
           <div class="seg" id="f-mode">${Object.entries(modeName).map(([k, l]) => `<button data-m="${k}" class="${t.mode === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-          <div class="ring"><svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="45"/><circle class="fg" id="f-arc" cx="50" cy="50" r="45" stroke-dasharray="282.74" stroke-dashoffset="0" style="${t.mode !== 'focus' ? 'stroke:var(--ok)' : ''}"/></svg>
-            <div class="center"><div class="time" id="f-time">00:00</div><div class="mode">${modeName[t.mode]}${t.label && t.mode === 'focus' ? ' · ' + esc(t.label) : ''}</div></div></div>
+          <div class="ring"><svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="45"/><circle class="fg" id="f-arc" cx="50" cy="50" r="45" stroke-dasharray="282.74" stroke-dashoffset="${off0}" style="${t.mode !== 'focus' ? 'stroke:var(--ok)' : ''}"/></svg>
+            <div class="center"><div class="time" id="f-time">${pad(Math.floor(left0 / 60))}:${pad(left0 % 60)}</div><div class="mode">${modeName[t.mode]}${t.label && t.mode === 'focus' ? ' · ' + esc(t.label) : ''}</div></div></div>
           <div class="pomo-dots">${[...Array(s.every)].map((_, i) => `<i class="${i < t.count % s.every ? 'on' : ''}"></i>`).join('')}</div>
           <div class="focus-ctrl">
             <button class="icon-btn xl" id="f-reset" aria-label="Reiniciar">${icon('reset')}</button>

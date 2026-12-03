@@ -245,9 +245,10 @@ const Media = {
   },
   /* fill every <img data-media="ref"> inside root */
   hydrate(root = document) {
-    root.querySelectorAll('img[data-media]').forEach(async img => {
-      const u = await this.url(img.dataset.media);
-      if (u) img.src = u; else img.remove();
+    root.querySelectorAll('img[data-media]').forEach(img => {
+      const hit = this.cache.get(img.dataset.media);   // already loaded: set it now, before the first paint
+      if (hit) { img.src = hit; return; }
+      this.url(img.dataset.media).then(u => { if (u) img.src = u; else img.remove(); });
     });
   }
 };
