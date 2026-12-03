@@ -24,6 +24,8 @@ Views.ajustes = {
         row('Tema', '', `<div class="seg" id="a-theme">${[['auto', 'Auto'], ['light', 'Claro'], ['dark', 'Escuro']].map(([k, l]) => `<button data-t="${k}" class="${s.theme === k ? 'on' : ''}">${l}</button>`).join('')}</div>`) +
         (!App.isStandalone() ? row('Instalar o app', 'Cria atalho no PC e no celular, abre em tela cheia', `<button class="btn primary sm" id="a-install">${icon('download', 'sm')} Instalar</button>`) : row('App instalado', 'Você está usando o Attom instalado', icon('check'))))}
 
+      ${sec('Sincronização na nuvem', this.syncSection())}
+
       ${sec('Notificações e lembretes',
         row('Lembretes', 'Liga ou desliga todos os lembretes do app', UI.switchHTML('notif', s.notif)) +
         row('Permissão do navegador', permTxt, perm === 'granted' ? `<button class="btn sm" id="a-test">${icon('bell', 'sm')} Testar</button>` : perm === 'default' ? `<button class="btn sm primary" id="a-perm">Permitir</button>` : '') +
@@ -51,7 +53,7 @@ Views.ajustes = {
         row('Meta semanal', '', `<div class="flex"><input class="input" type="number" min="1" max="7" id="a-wkgoal" value="${s.workout.weekGoal}" style="width:80px"><span class="muted">dias</span></div>`))}
 
       ${sec('Seus dados',
-        row('Backup', 'Os dados ficam só neste aparelho. Exporte para guardar ou levar para outro aparelho.', `<div class="flex"><button class="btn sm" id="a-exp">${icon('download', 'sm')} Exportar</button><button class="btn sm" id="a-imp">${icon('upload', 'sm')} Importar</button></div>`) +
+        row('Backup', Sync.enabled() ? 'Cópia extra em arquivo, além da nuvem.' : 'Sem a nuvem, os dados ficam só neste aparelho. Exporte para guardar uma cópia.', `<div class="flex"><button class="btn sm" id="a-exp">${icon('download', 'sm')} Exportar</button><button class="btn sm" id="a-imp">${icon('upload', 'sm')} Importar</button></div>`) +
         row('Apagar tudo', 'Volta ao estado inicial', `<button class="btn sm danger" id="a-reset">Apagar</button>`))}
 
       <p class="muted" style="font-size:12.5px;margin-top:20px;line-height:1.6">Sobre os lembretes: o navegador entrega as notificações enquanto o Attom está aberto ou em segundo plano. Com o app totalmente fechado, alguns celulares podem atrasar ou segurar os avisos. No iPhone, as notificações exigem o app instalado na Tela de Início (iOS 16.4+), e o iOS não permite vibração personalizada.</p>
@@ -90,9 +92,110 @@ Views.ajustes = {
       try { Store.importJSON(await f.text()); App.applyTheme(); App.render(); UI.toast('Backup importado'); }
       catch (e) { UI.toast('Arquivo inválido'); }
     };
+    this.bindSync(el);
     $('#a-reset', el).onclick = async () => {
       if (!await UI.confirm('Todos os seus dados neste aparelho serão apagados. Isso não pode ser desfeito.', 'Apagar tudo')) return;
       Store.reset(); App.applyTheme(); App.go('hoje'); App.render();
+    };
+  },
+
+  /* ---------- cloud sync ---------- */
+  syncSection() {
+    if (!Sync.enabled()) {
+      return `<div class="setting" style="display:block">
+          <div class="t">Mesmos dados no PC e no celular</div>
+          <div class="d" style="margin-bottom:12px">Tudo é criptografado neste aparelho antes de ir para a nuvem. Sem conta e sem senha: os aparelhos se conectam por um código secreto.</div>
+          <div class="flex wrap"><button class="btn primary" id="sy-create">${icon('cloud', 'sm')} Ativar neste aparelho</button>
+          <button class="btn" id="sy-join">Já tenho um código</button></div></div>`;
+    }
+    return `<div class="setting"><div><div class="t flex" style="gap:8px">${icon('cloud', 'sm')} Ligada</div><div class="d" id="sy-status">${esc(Sync.statusText())}</div></div>
+        <button class="btn sm" id="sy-now">${icon('refresh', 'sm')} Sincronizar</button></div>
+      <div class="setting"><div><div class="t">Conectar outro aparelho</div><div class="d">Mostra o QR code e o código secreto</div></div>
+        <button class="btn sm primary" id="sy-connect">${icon('qr', 'sm')} Conectar</button></div>
+      <div class="setting"><div><div class="t">Desligar neste aparelho</div><div class="d">Os dados continuam aqui e na nuvem</div></div>
+        <button class="btn sm danger" id="sy-off">Desligar</button></div>`;
+  },
+
+  bindSync(el) {
+    const on = (id, fn) => { const b = $(id, el); if (b) b.onclick = fn; };
+    on('#sy-create', async e => {
+      const b = e.currentTarget; b.disabled = true; b.textContent = 'Ativando…';
+      try { await Sync.create(); App.render(); this.connectDialog(true); }
+      catch (err) { UI.toast('Não deu para ativar: ' + (err.message || 'sem conexão')); App.render(); }
+    });
+    on('#sy-join', () => this.joinDialog(''));
+    on('#sy-now', async () => { await Sync.syncNow(); App.render(); });
+    on('#sy-connect', () => this.connectDialog(false));
+    on('#sy-off', async () => {
+      if (!await UI.confirm('Este aparelho para de sincronizar. Para voltar, você vai precisar do código.', 'Desligar')) return;
+      Sync.disable(); App.render();
+    });
+    const st = $('#sy-status', el);
+    if (st) {
+      const upd = () => { if (document.body.contains(st)) st.textContent = Sync.statusText(); else document.removeEventListener('attom-sync', upd); };
+      document.addEventListener('attom-sync', upd);
+    }
+  },
+
+  connectDialog(first) {
+    const code = Sync.meta.code, link = Sync.link();
+    const s = UI.sheet(`
+      <div class="sheet-head"><h2>${first ? 'Sincronização ativada' : 'Conectar outro aparelho'}</h2><button class="icon-btn plain" data-close>${icon('x')}</button></div>
+      <p class="muted" style="margin-top:0;font-size:14px">No celular, aponte a câmera para o QR code e abra o link. Ou abra o Attom lá e vá em Ajustes → <b>Já tenho um código</b>.</p>
+      <div style="display:flex;justify-content:center;margin:8px 0 16px"><div id="sy-qr" style="background:#fff;padding:14px;border-radius:16px;width:228px;height:228px;display:grid;place-items:center" class="muted">Gerando QR…</div></div>
+      <div class="card" style="text-align:center"><div class="lbl">Código secreto</div>
+        <div style="font:600 19px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.04em;margin-top:6px;word-break:break-all">${esc(code)}</div></div>
+      <div class="flex mt" style="justify-content:center">
+        <button class="btn" id="sy-copy">${icon('copy', 'sm')} Copiar código</button>
+        ${navigator.share ? `<button class="btn" id="sy-share">${icon('share', 'sm')} Enviar link</button>` : ''}</div>
+      <p class="muted" style="font-size:12.5px;margin-bottom:0">Guarde esse código: quem tiver ele consegue abrir seus dados. Se perder, os dados continuam nos aparelhos conectados e você pode ativar de novo.</p>`);
+    $('#sy-copy', s.el).onclick = async () => { try { await navigator.clipboard.writeText(code); UI.toast('Código copiado'); } catch (e) { UI.toast(code); } };
+    const sh = $('#sy-share', s.el);
+    if (sh) sh.onclick = async () => { try { await navigator.share({ title: 'Attom', text: 'Conectar ao Attom', url: link }); } catch (e) {} };
+    this.loadQR().then(() => {
+      const box = $('#sy-qr', s.el); if (!box) return;
+      box.innerHTML = '';
+      new QRCode(box, { text: link, width: 200, height: 200, colorDark: '#1A1918', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });
+    }).catch(() => { const box = $('#sy-qr', s.el); if (box) box.textContent = 'Sem internet para gerar o QR. Use o código.'; });
+  },
+
+  loadQR() {
+    if (window.QRCode) return Promise.resolve();
+    return new Promise((res, rej) => {
+      const sc = document.createElement('script');
+      sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
+      sc.onload = res; sc.onerror = rej; document.head.appendChild(sc);
+    });
+  },
+
+  joinDialog(prefill) {
+    if (Sync.enabled()) {
+      if (prefill && Sync.norm(prefill) === Sync.norm(Sync.meta.code)) { UI.toast('Este aparelho já está conectado'); return; }
+      UI.toast('Desligue a sincronização atual antes de entrar com outro código'); return;
+    }
+    const s = UI.sheet(`
+      <div class="sheet-head"><h2>Entrar com código</h2><button class="icon-btn plain" data-close>${icon('x')}</button></div>
+      <div class="field"><label>Código secreto</label>
+        <input class="input" id="sy-code" value="${esc(prefill ? Sync.fmt(prefill) : '')}" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" style="font:600 17px ui-monospace,Consolas,monospace;letter-spacing:.04em"></div>
+      <div class="lbl" style="margin-bottom:8px">E os dados que já estão neste aparelho?</div>
+      <label class="row white" style="cursor:pointer;margin-bottom:8px;align-items:flex-start"><input type="radio" name="sy-mode" value="replace" checked style="accent-color:var(--ink);margin-top:3px">
+        <span><b>Usar os dados da nuvem</b><br><span class="muted" style="font-size:13px">Recomendado para um aparelho novo. Os exemplos deste aparelho são descartados.</span></span></label>
+      <label class="row white" style="cursor:pointer;align-items:flex-start"><input type="radio" name="sy-mode" value="merge" style="accent-color:var(--ink);margin-top:3px">
+        <span><b>Juntar com os dados deste aparelho</b><br><span class="muted" style="font-size:13px">Mantém o que você já criou aqui e soma com a nuvem.</span></span></label>
+      <div class="sheet-foot"><button class="btn primary" id="sy-go">Conectar</button></div>`);
+    const inp = $('#sy-code', s.el);
+    inp.oninput = () => { const p = inp.selectionStart === inp.value.length; const f = Sync.fmt(inp.value); if (f !== inp.value) { inp.value = f; if (p) inp.setSelectionRange(f.length, f.length); } };
+    $('#sy-go', s.el).onclick = async e => {
+      const b = e.currentTarget;
+      const mode = $('[name=sy-mode]:checked', s.el).value;
+      b.disabled = true; b.textContent = 'Conectando…';
+      try {
+        await Sync.join(inp.value, mode);
+        s.close(); App.render(); UI.toast('Conectado. Seus dados estão sincronizados.');
+      } catch (err) {
+        b.disabled = false; b.textContent = 'Conectar';
+        UI.toast(err.message || 'Sem conexão');
+      }
     };
   }
 };

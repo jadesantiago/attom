@@ -1,8 +1,8 @@
 /* Attom service worker: offline cache + notification clicks */
-const CACHE = 'attom-v1';
+const CACHE = 'attom-v2';
 const SHELL = [
   './', './index.html', './styles.css', './manifest.webmanifest',
-  './js/icons.js', './js/store.js', './js/ui.js', './js/reminders.js', './js/app.js',
+  './js/icons.js', './js/store.js', './js/ui.js', './js/reminders.js', './js/sync.js', './js/app.js',
   './js/views/hoje.js', './js/views/calendario.js', './js/views/livros.js', './js/views/estudos.js',
   './js/views/foco.js', './js/views/treinos.js', './js/views/compras.js', './js/views/notas.js',
   './js/views/projetos.js', './js/views/metas.js', './js/views/dieta.js', './js/views/ajustes.js',
@@ -24,6 +24,8 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  // Cloud sync API: always live, never cached.
+  if (url.origin === location.origin && url.pathname.includes('/api/')) return;
   // App files: network first so updates arrive, cache as fallback for offline.
   if (url.origin === location.origin) {
     e.respondWith(
