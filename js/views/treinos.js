@@ -38,7 +38,7 @@ Views.treinos = {
               ${'<i class="blank"></i>'.repeat(lead)}
               ${[...Array(nDays)].map((_, i) => { const iso = `${this.month}-${pad(i + 1)}`; return `<i class="${days.has(iso) ? 'on' : ''} ${iso === t ? 'today' : ''}" data-day="${iso}" role="button" title="Marcar/desmarcar">${i + 1}</i>`; }).join('')}
             </div>
-            <p class="muted" style="font-size:12.5px;margin:12px 0 0">Toque em um dia para marcar que você treinou.</p>
+            <p class="muted small" style="margin:12px 0 0">Toque em um dia para marcar que você treinou. Segure (ou clique com o botão direito) para editar ou excluir.</p>
           </div>
         </div>
         <div>
@@ -50,6 +50,7 @@ Views.treinos = {
               <div class="thumb">${w.exercises.find(e => e.gif) ? this.img(w.exercises.find(e => e.gif).gif) : icon('dumbbell', 'lg')}</div>
               <div class="grow" style="flex:1;min-width:0"><div class="nm" style="font-weight:500">${esc(w.name)}</div>
                 <div class="muted" style="font-size:13px">${w.exercises.length} exercícios · ${sets} séries${last ? ` · último ${relDay(last.date).toLowerCase()}` : ''}</div></div>
+              <button class="icon-btn plain sm" data-ctx-more aria-label="Mais ações">${icon('more', 'sm')}</button>
               <button class="icon-btn" data-play="${w.id}" aria-label="Começar">${icon('play', 'sm')}</button></div>`;
           }).join('')}</div>` : UI.empty('Nenhum treino', 'Crie seus treinos com exercícios, séries e descanso.')}
         </div>
@@ -69,6 +70,85 @@ Views.treinos = {
     });
     $$('[data-w]', el).forEach(r => r.onclick = e => { if (!e.target.closest('[data-play]')) App.go('treinos/' + r.dataset.w); });
     $$('[data-play]', el).forEach(b => b.onclick = () => this.play(d.workouts.find(w => w.id === b.dataset.play)));
+    $$('[data-w]', el).forEach(r => Ctx.bind(r, () => this.workoutMenu(d.workouts.find(w => w.id === r.dataset.w)), 'Ações do treino'));
+    $$('.heat [data-day]', el).forEach(c => Ctx.bind(c, () => this.dayMenu(c.dataset.day), 'Ações do dia'));
+  },
+
+  /* ---------- Context menus ---------- */
+  workoutMenu(w) {
+    if (!w) return null;
+    return [
+      { heading: w.name },
+      { label: 'Começar', icon: 'play', onSelect: () => this.play(w) },
+      { label: 'Abrir exercícios', icon: 'list', onSelect: () => App.go('treinos/' + w.id) },
+      { label: 'Renomear', icon: 'edit', onSelect: () => this.editWorkout(w) },
+      { label: 'Duplicar', icon: 'copy', onSelect: () => {
+        const c = { ...w, id: uid(), name: w.name + ' (cópia)', exercises: w.exercises.map(e => ({ ...e, id: uid() })) };
+        Store.set(d => d.workouts.splice(d.workouts.indexOf(w) + 1, 0, c)); App.render(); UI.toast('Treino duplicado');
+      } },
+      { sep: true },
+      { label: 'Excluir treino', icon: 'trash', danger: true, onSelect: () => this.removeWorkout(w) }
+    ];
+  },
+  async removeWorkout(w) {
+    if (!await UI.confirm(`Excluir "${w.name}" e seus ${w.exercises.length} exercícios?`, 'Excluir')) return;
+    Store.set(d => d.workouts = d.workouts.filter(x => x.id !== w.id));
+    if (App.route === 'treinos' && App.params[0]) App.go('treinos'); else App.render();
+    UI.toast('Treino excluído');
+  },
+  exerciseMenu(w, e) {
+    if (!e) return null;
+    const i = w.exercises.indexOf(e), move = to => { w.exercises.splice(i, 1); w.exercises.splice(to, 0, e); Store.save(); App.render(); };
+    return [
+      { heading: e.name },
+      { label: 'Editar', icon: 'edit', onSelect: () => this.editExercise(w, e) },
+      ...(i > 0 ? [{ label: 'Mover para cima', icon: 'arrowup', onSelect: () => move(i - 1) }] : []),
+      ...(i < w.exercises.length - 1 ? [{ label: 'Mover para baixo', icon: 'arrowdown', onSelect: () => move(i + 1) }] : []),
+      { label: 'Duplicar', icon: 'copy', onSelect: () => { w.exercises.splice(i + 1, 0, { ...e, id: uid() }); Store.save(); App.render(); UI.toast('Exercício duplicado'); } },
+      { sep: true },
+      { label: 'Excluir exercício', icon: 'trash', danger: true, onSelect: async () => {
+        if (!await UI.confirm(`Remover "${e.name}" deste treino?`, 'Remover')) return;
+        w.exercises = w.exercises.filter(x => x.id !== e.id); Store.save(); App.render(); UI.toast('Exercício removido');
+      } }
+    ];
+  },
+  dayMenu(iso) {
+    if (iso > todayISO()) return null;
+    const logs = Store.data.workoutLog.filter(l => l.date === iso);
+    const head = { heading: fmtDate(iso) };
+    if (!logs.length) return [head,
+      { label: 'Marcar como treinado', icon: 'check', onSelect: () => { Store.set(d => d.workoutLog.push({ date: iso, workoutId: null, name: 'Treino', dur: 0 })); App.render(); } },
+      { label: 'Registrar com detalhes', icon: 'edit', onSelect: () => this.editDay(iso) }];
+    return [head,
+      { label: 'Editar dia', icon: 'edit', onSelect: () => this.editDay(iso) },
+      { sep: true },
+      { label: 'Excluir dia', icon: 'trash', danger: true, onSelect: async () => {
+        if (!await UI.confirm(`Remover o treino de ${fmtDate(iso)}?`, 'Remover')) return;
+        Store.set(d => d.workoutLog = d.workoutLog.filter(l => l.date !== iso)); App.render(); UI.toast('Dia removido');
+      } }];
+  },
+  /* Edit a logged day: which workout and how long */
+  editDay(iso) {
+    const d = Store.data, log = d.workoutLog.find(l => l.date === iso);
+    const cur = log ? (log.workoutId || '') : '';
+    const sh = UI.sheet(`<div class="sheet-head"><h2>${esc(fmtDate(iso))}</h2><button class="icon-btn plain" data-close>${icon('x')}</button></div>
+      <div class="field"><label>Treino feito</label><div class="chips" data-chips="wk">
+        <button type="button" class="chip ${!cur ? 'on' : ''}" data-val="">Treino livre</button>
+        ${d.workouts.map(w => `<button type="button" class="chip ${cur === w.id ? 'on' : ''}" data-val="${w.id}">${esc(w.name)}</button>`).join('')}</div></div>
+      <div class="field"><label>Duração (min)</label><input class="input" type="number" min="0" name="dur" value="${log && log.dur ? log.dur : ''}" placeholder="45"></div>
+      <div class="sheet-foot">${log ? `<button class="btn danger" data-del aria-label="Excluir dia">${icon('trash', 'sm')}</button>` : ''}<button class="btn primary" data-s>Salvar</button></div>`);
+    UI.bindChips(sh.el, 'wk');
+    $('[data-s]', sh.el).onclick = () => {
+      const wid = UI.chipVal(sh.el, 'wk') || null, w = d.workouts.find(x => x.id === wid);
+      const entry = { date: iso, workoutId: wid, name: w ? w.name : 'Treino', dur: +$('[name=dur]', sh.el).value || 0 };
+      Store.set(dd => { const i = dd.workoutLog.indexOf(log); i >= 0 ? dd.workoutLog[i] = entry : dd.workoutLog.push(entry); });
+      sh.close(); App.render();
+    };
+    const del = $('[data-del]', sh.el);
+    if (del) del.onclick = async () => {
+      if (!await UI.confirm(`Remover o treino de ${fmtDate(iso)}?`, 'Remover')) return;
+      Store.set(dd => dd.workoutLog = dd.workoutLog.filter(l => l.date !== iso)); sh.close(); App.render();
+    };
   },
 
   img(ref) { return ref ? (ref.startsWith('idb:') ? `<img data-media="${ref}" alt="">` : `<img src="${esc(ref)}" alt="" loading="lazy">`) : ''; },
@@ -81,7 +161,7 @@ Views.treinos = {
     const logs = d.workoutLog.filter(l => l.workoutId === w.id).length;
     el.innerHTML = `
       <button class="btn ghost sm mb" onclick="App.go('treinos')">${icon('left', 'sm')} Treinos</button>
-      ${UI.head(esc(w.name), '', `<button class="btn" id="wd-edit">${icon('edit', 'sm')} Renomear</button><button class="btn primary" id="wd-play">${icon('play', 'sm')} Começar</button>`)}
+      ${UI.head(esc(w.name), '', `<button class="btn" id="wd-more" aria-label="Mais ações">${icon('more', 'sm')}</button><button class="btn" id="wd-edit">${icon('edit', 'sm')} Renomear</button><button class="btn primary" id="wd-play">${icon('play', 'sm')} Começar</button>`)}
       <div class="stats mb" style="padding:0 2px">
         <div class="stat"><span class="k">Séries</span><span class="v">${sets}</span></div>
         <div class="stat"><span class="k">Tempo estimado</span><span class="v">${est} min</span></div>
@@ -92,17 +172,15 @@ Views.treinos = {
         <div class="thumb">${e.gif ? this.img(e.gif) : icon('image')}</div>
         <div style="flex:1;min-width:0"><div class="nm">${esc(e.name)}</div>
           <div class="muted" style="font-size:13px">${e.sets} × ${esc(e.reps)}${e.weight ? ` · ${esc(e.weight)}` : ''} · descanso ${e.rest}s</div></div>
-        <div class="flex" style="gap:2px">
-          <button class="icon-btn plain sm" data-up="${i}" aria-label="Subir" ${i === 0 ? 'disabled style="opacity:.3"' : ''}>${icon('arrowup', 'sm')}</button>
-          ${icon('right', 'sm')}</div></div>`).join('')}</div>` : UI.empty('Sem exercícios', 'Adicione exercícios com GIF, séries, repetições e descanso.')}`;
+        <button class="icon-btn plain sm" data-ctx-more aria-label="Mais ações">${icon('more', 'sm')}</button></div>`).join('')}</div>` : UI.empty('Sem exercícios', 'Adicione exercícios com GIF, séries, repetições e descanso.')}`;
 
     $('#wd-play', el).onclick = () => this.play(w);
     $('#wd-edit', el).onclick = () => this.editWorkout(w);
+    $('#wd-more', el).onclick = ev => { const r = ev.currentTarget.getBoundingClientRect(); Ctx.open(r.right - 4, r.bottom + 4, this.workoutMenu(w), 'Ações do treino'); };
     $('#wd-addex', el).onclick = () => this.editExercise(w, null);
-    $$('[data-ex]', el).forEach(r => r.onclick = e => { if (!e.target.closest('[data-up]')) this.editExercise(w, w.exercises.find(x => x.id === r.dataset.ex)); });
-    $$('[data-up]', el).forEach(b => b.onclick = () => {
-      const i = +b.dataset.up; if (!i) return;
-      [w.exercises[i - 1], w.exercises[i]] = [w.exercises[i], w.exercises[i - 1]]; Store.save(); App.render();
+    $$('[data-ex]', el).forEach(r => {
+      r.onclick = () => this.editExercise(w, w.exercises.find(x => x.id === r.dataset.ex));
+      Ctx.bind(r, () => this.exerciseMenu(w, w.exercises.find(x => x.id === r.dataset.ex)), 'Ações do exercício');
     });
   },
 
@@ -117,7 +195,7 @@ Views.treinos = {
       Store.save(); sh.close(); App.go('treinos/' + w.id); App.render();
     };
     const del = $('[data-del]', sh.el);
-    if (del) del.onclick = async () => { if (await UI.confirm(`Excluir "${w.name}"?`)) { Store.set(d => d.workouts = d.workouts.filter(x => x.id !== w.id)); sh.close(); App.go('treinos'); } };
+    if (del) del.onclick = () => { sh.close(); this.removeWorkout(w); };
   },
 
   editExercise(w, e) {

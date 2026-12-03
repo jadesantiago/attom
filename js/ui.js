@@ -271,3 +271,119 @@ const Smooth = {
   },
   stop() { cancelAnimationFrame(this.raf); this.raf = 0; this.y = this.target = scrollY; }
 };
+
+/* Context menu (beUI Context Menu): grows from the pointer on right-click, long-press or Shift+F10.
+   items: [{ label, icon, danger, onSelect } | { sep: true } | { heading }] */
+const Ctx = {
+  el: null, openedAt: 0, longAt: 0,
+  open(x, y, items, title = 'Ações') {
+    this.close(true);
+    const m = document.createElement('div');
+    m.className = 'ctx'; m.setAttribute('role', 'menu'); m.setAttribute('aria-label', title);
+    m.innerHTML = items.map((it, i) => it.sep ? '<div class="ctx-sep" role="separator"></div>'
+      : it.heading ? `<div class="ctx-label">${esc(it.heading)}</div>`
+      : `<button type="button" role="menuitem" class="ctx-item ${it.danger ? 'danger' : ''}" data-i="${i}" tabindex="-1">${it.icon ? icon(it.icon, 'sm') : ''}<span>${esc(it.label)}</span></button>`).join('');
+    document.body.appendChild(m);
+    // place at the pointer, flipped to stay on screen; the menu grows out of that corner
+    const r = m.getBoundingClientRect(), pad = 8;
+    const left = x + r.width > innerWidth - pad ? Math.max(pad, x - r.width) : x;
+    const top = y + r.height > innerHeight - pad ? Math.max(pad, y - r.height) : y;
+    m.style.left = left + 'px'; m.style.top = top + 'px';
+    m.style.transformOrigin = `${x - left}px ${y - top}px`;
+    this.el = m; this.openedAt = Date.now(); this.items = items;
+    const btns = $$('.ctx-item', m);
+    const focus = i => btns[(i + btns.length) % btns.length].focus();
+    m.addEventListener('click', e => {
+      const b = e.target.closest('.ctx-item'); if (!b) return;
+      const it = items[+b.dataset.i]; this.close(); it.onSelect && it.onSelect();
+    });
+    m.addEventListener('keydown', e => {
+      const i = btns.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown') { e.preventDefault(); focus(i + 1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); focus(i < 0 ? -1 : i - 1); }
+      else if (e.key === 'Home') { e.preventDefault(); focus(0); }
+      else if (e.key === 'End') { e.preventDefault(); focus(-1); }
+      else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); this.close(); }
+      else if (e.key.length === 1) {               // typeahead
+        const k = e.key.toLowerCase(), j = btns.findIndex((b, n) => n > i && b.textContent.trim().toLowerCase().startsWith(k));
+        const j2 = j >= 0 ? j : btns.findIndex(b => b.textContent.trim().toLowerCase().startsWith(k));
+        if (j2 >= 0) focus(j2);
+      }
+    });
+    if (btns.length) btns[0].focus({ preventScroll: true });
+    setTimeout(() => {
+      this._out = e => { if (!m.contains(e.target)) this.close(); };
+      document.addEventListener('pointerdown', this._out, true);
+      addEventListener('scroll', this._out2 = () => this.close(), { passive: true, once: true });
+      addEventListener('resize', this._out2, { once: true });
+    }, 0);
+  },
+  close(now = false) {
+    const m = this.el; if (!m) return;
+    this.el = null;
+    document.removeEventListener('pointerdown', this._out, true);
+    removeEventListener('scroll', this._out2); removeEventListener('resize', this._out2);
+    if (now || matchMedia('(prefers-reduced-motion: reduce)').matches) return m.remove();
+    m.classList.add('out'); setTimeout(() => m.remove(), 140);
+  },
+  /* Attach to an element: getItems() returns the items (or null for no menu). */
+  bind(el, getItems, title) {
+    const openAt = (x, y) => { const it = getItems(); if (it && it.length) { Reminders.vibrate([10]); this.open(x, y, it, title); } };
+    el.addEventListener('contextmenu', e => {
+      e.preventDefault();
+      if (Date.now() - this.longAt < 700) return;            // Android fires this after our long-press
+      openAt(e.clientX, e.clientY);
+    });
+    let timer = null, sx = 0, sy = 0, fired = false;
+    el.addEventListener('pointerdown', e => {
+      if (e.pointerType !== 'touch') return;
+      fired = false; sx = e.clientX; sy = e.clientY;
+      timer = setTimeout(() => { fired = true; this.longAt = Date.now(); openAt(sx, sy); }, 480);
+    });
+    const cancel = () => clearTimeout(timer);
+    el.addEventListener('pointermove', e => { if (Math.hypot(e.clientX - sx, e.clientY - sy) > 8) cancel(); });
+    el.addEventListener('pointerup', cancel); el.addEventListener('pointercancel', cancel);
+    el.addEventListener('click', e => { if (fired) { e.preventDefault(); e.stopImmediatePropagation(); fired = false; } }, true);
+    el.addEventListener('keydown', e => {
+      if ((e.shiftKey && e.key === 'F10') || e.key === 'ContextMenu') {
+        e.preventDefault(); const r = el.getBoundingClientRect(); openAt(r.left + 16, r.top + r.height / 2);
+      }
+    });
+    // visible trigger for people who don't know about right-click / long-press
+    const more = $('[data-ctx-more]', el);
+    if (more) more.addEventListener('click', e => {
+      e.stopPropagation(); const r = more.getBoundingClientRect(); openAt(r.right - 4, r.bottom + 4);
+    });
+  }
+};
+
+/* Scroll reveal (beUI Scroll Reveal): after a screen opens, blocks below the fold slide up 16px out of
+   an 8px blur as they enter the viewport, once, lightly staggered. Blocks already on screen and
+   re-renders after an action never animate, so nothing flashes. */
+const Reveal = {
+  SEL: '.task, .tl-item, .row, .note-card, .proj, .ex-row, .hl, .shop-item, .card, .highlight-card, .water-card, .glance, .q-card, .month, .countdown, .h2, .section-label, .empty, .shelf, .grid.cards > *',
+  io: null,
+  run(root) {
+    this.stop();
+    if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const all = $$(this.SEL, root).filter(el => !el.parentElement.closest(this.SEL));
+    const late = all.filter(el => { const r = el.getBoundingClientRect(); return r.height && r.top > innerHeight - 16; });
+    if (!late.length) return;
+    late.forEach(el => el.classList.add('reveal'));
+    this.io = new IntersectionObserver(entries => {
+      let n = 0;
+      entries.filter(e => e.isIntersecting).forEach(e => {
+        const el = e.target; this.io.unobserve(el);
+        el.style.setProperty('--d', Math.min(n++, 5) * 60 + 'ms');
+        el.classList.add('in');
+        const done = ev => {
+          if (ev.target !== el || ev.propertyName !== 'opacity') return;
+          el.classList.remove('reveal', 'in'); el.style.removeProperty('--d'); el.removeEventListener('transitionend', done);
+        };
+        el.addEventListener('transitionend', done);
+      });
+    }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
+    late.forEach(el => this.io.observe(el));
+  },
+  stop() { if (this.io) { this.io.disconnect(); this.io = null; } }
+};

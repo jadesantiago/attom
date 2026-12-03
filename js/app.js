@@ -90,8 +90,9 @@ const App = {
     Media.hydrate(page);
     UI.glide(page);
     this.refreshChrome();
-    if (nav && !same) { window.scrollTo(0, 0); }
-    else window.scrollTo(0, y);
+    Ctx.close(true);
+    if (nav && !same) { window.scrollTo(0, 0); Reveal.run(page); }
+    else { window.scrollTo(0, y); Reveal.stop(); }
     document.title = route === 'hoje' ? 'Attom' : `${Views[route].title} · Attom`;
   },
 
