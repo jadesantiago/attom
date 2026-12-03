@@ -1,8 +1,8 @@
 /* ============ Lista de compras ============ */
 const SHOP_CATS = {
-  hortifruti: ['Hortifruti', '🥬'], carnes: ['Carnes e ovos', '🥩'], laticinios: ['Laticínios', '🧀'],
-  padaria: ['Padaria', '🍞'], mercearia: ['Mercearia', '🥫'], bebidas: ['Bebidas', '🧃'],
-  congelados: ['Congelados', '🧊'], higiene: ['Higiene', '🧴'], limpeza: ['Limpeza', '🧽'], outros: ['Outros', '🛍️']
+  hortifruti: ['Hortifruti', 'leaf'], carnes: ['Carnes e ovos', 'egg'], laticinios: ['Laticínios', 'milk'],
+  padaria: ['Padaria', 'wheat'], mercearia: ['Mercearia', 'can'], bebidas: ['Bebidas', 'cup'],
+  congelados: ['Congelados', 'snow'], higiene: ['Higiene', 'bottle'], limpeza: ['Limpeza', 'bucket'], outros: ['Outros', 'bag']
 };
 const CAT_GUESS = [
   [/banana|maçã|maca|tomate|alface|cebola|alho|batata|cenoura|fruta|laranja|limão|limao|abacate|brócolis|brocolis|verdura|legume|mamão|mamao|uva|morango/i, 'hortifruti'],
@@ -62,7 +62,7 @@ Views.compras = {
 
   item(x) {
     return `<div class="shop-item ${x.done ? 'done' : ''}" data-tog="${x.id}" role="button">
-      <div class="emo">${SHOP_CATS[x.cat] ? SHOP_CATS[x.cat][1] : '🛍️'}</div>
+      <div class="emo">${icon(SHOP_CATS[x.cat] ? SHOP_CATS[x.cat][1] : 'bag')}</div>
       <div class="grow"><div class="nm">${esc(x.name)}</div><div class="ct">${SHOP_CATS[x.cat] ? SHOP_CATS[x.cat][0] : ''}</div></div>
       ${x.qty ? `<div class="qty">${esc(x.qty)}</div>` : ''}
       <button class="icon-btn plain sm" data-ed="${x.id}" aria-label="Editar">${icon('more', 'sm')}</button></div>`;

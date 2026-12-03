@@ -20,8 +20,7 @@ Views.ajustes = {
       ${UI.head('Ajustes')}
       <div style="max-width:720px">
       ${sec('Geral',
-        row('Seu nome', 'Usado na saudação', `<input class="input" id="a-name" value="${esc(s.user)}" style="max-width:180px">`) +
-        row('Tema', '', `<div class="seg" id="a-theme">${[['auto', 'Auto'], ['light', 'Claro'], ['dark', 'Escuro']].map(([k, l]) => `<button data-t="${k}" class="${s.theme === k ? 'on' : ''}">${l}</button>`).join('')}</div>`) +
+                row('Tema', '', `<div class="seg" id="a-theme">${[['auto', 'Auto'], ['light', 'Claro'], ['dark', 'Escuro']].map(([k, l]) => `<button data-t="${k}" class="${s.theme === k ? 'on' : ''}">${l}</button>`).join('')}</div>`) +
         (!App.isStandalone() ? row('Instalar o app', 'Cria atalho no PC e no celular, abre em tela cheia', `<button class="btn primary sm" id="a-install">${icon('download', 'sm')} Instalar</button>`) : row('App instalado', 'Você está usando o Attom instalado', icon('check'))))}
 
       ${sec('Sincronização na nuvem', this.syncSection())}
@@ -56,11 +55,10 @@ Views.ajustes = {
         row('Backup', Sync.enabled() ? 'Cópia extra em arquivo, além da nuvem.' : 'Sem a nuvem, os dados ficam só neste aparelho. Exporte para guardar uma cópia.', `<div class="flex"><button class="btn sm" id="a-exp">${icon('download', 'sm')} Exportar</button><button class="btn sm" id="a-imp">${icon('upload', 'sm')} Importar</button></div>`) +
         row('Apagar tudo', 'Volta ao estado inicial', `<button class="btn sm danger" id="a-reset">Apagar</button>`))}
 
-      <p class="muted" style="font-size:12.5px;margin-top:20px;line-height:1.6">Sobre os lembretes: o navegador entrega as notificações enquanto o Attom está aberto ou em segundo plano. Com o app totalmente fechado, alguns celulares podem atrasar ou segurar os avisos. No iPhone, as notificações exigem o app instalado na Tela de Início (iOS 16.4+), e o iOS não permite vibração personalizada.</p>
+      <p class="muted small" style="margin-top:20px;line-height:1.6">Sobre os lembretes: o navegador entrega as notificações enquanto o Attom está aberto ou em segundo plano. Com o app totalmente fechado, alguns celulares podem atrasar ou segurar os avisos. No iPhone, as notificações exigem o app instalado na Tela de Início (iOS 16.4+), e o iOS não permite vibração personalizada.</p>
       </div>`;
 
     const save = () => { Store.save(); };
-    $('#a-name', el).onchange = e => { s.user = e.target.value.trim(); save(); };
     $$('#a-theme button', el).forEach(b => b.onclick = () => { s.theme = b.dataset.t; save(); App.applyTheme(); App.render(); });
     const ins = $('#a-install', el); if (ins) ins.onclick = () => App.install();
     const sw = (name, fn) => { const i = $(`[name=${name}]`, el); if (i) i.onchange = () => { fn(i.checked); save(); if (i.checked && name !== 'vibrate' && name !== 'defaultRemind') Reminders.ensurePermission(); }; };
@@ -142,13 +140,13 @@ Views.ajustes = {
     const s = UI.sheet(`
       <div class="sheet-head"><h2>${first ? 'Sincronização ativada' : 'Conectar outro aparelho'}</h2><button class="icon-btn plain" data-close>${icon('x')}</button></div>
       <p class="muted" style="margin-top:0;font-size:14px">No celular, aponte a câmera para o QR code e abra o link. Ou abra o Attom lá e vá em Ajustes → <b>Já tenho um código</b>.</p>
-      <div style="display:flex;justify-content:center;margin:8px 0 16px"><div id="sy-qr" style="background:#fff;padding:14px;border-radius:16px;width:228px;height:228px;display:grid;place-items:center" class="muted">Gerando QR…</div></div>
+      <div style="display:flex;justify-content:center;margin:8px 0 16px"><div id="sy-qr" style="background:#fff;padding:16px;border-radius:16px;width:228px;height:228px;display:grid;place-items:center" class="muted">Gerando QR…</div></div>
       <div class="card" style="text-align:center"><div class="lbl">Código secreto</div>
         <div style="font:600 19px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.04em;margin-top:6px;word-break:break-all">${esc(code)}</div></div>
       <div class="flex mt" style="justify-content:center">
         <button class="btn" id="sy-copy">${icon('copy', 'sm')} Copiar código</button>
         ${navigator.share ? `<button class="btn" id="sy-share">${icon('share', 'sm')} Enviar link</button>` : ''}</div>
-      <p class="muted" style="font-size:12.5px;margin-bottom:0">Guarde esse código: quem tiver ele consegue abrir seus dados. Se perder, os dados continuam nos aparelhos conectados e você pode ativar de novo.</p>`);
+      <p class="muted small" style="margin-bottom:0">Guarde esse código: quem tiver ele consegue abrir seus dados. Se perder, os dados continuam nos aparelhos conectados e você pode ativar de novo.</p>`);
     $('#sy-copy', s.el).onclick = async () => { try { await navigator.clipboard.writeText(code); UI.toast('Código copiado'); } catch (e) { UI.toast(code); } };
     const sh = $('#sy-share', s.el);
     if (sh) sh.onclick = async () => { try { await navigator.share({ title: 'Attom', text: 'Conectar ao Attom', url: link }); } catch (e) {} };

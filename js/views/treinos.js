@@ -29,11 +29,11 @@ Views.treinos = {
         <div>
           <div class="stats card">
             <div class="stat"><span class="k">Sequência</span><span class="v">${this.streak()} ${icon('flame', 'sm')}</span></div>
-            <div class="stat"><span class="k">Semana</span><span class="v">${weekCount}<span class="muted" style="font-size:14px;font-weight:500">/${s.weekGoal}</span></span></div>
+            <div class="stat"><span class="k">Semana</span><span class="v">${weekCount}<span class="unit">/${s.weekGoal}</span></span></div>
             <div class="stat"><span class="k">No mês</span><span class="v">${monthCount}</span></div>
           </div>
           <div class="card white mt">
-            <div class="month-head"><button class="icon-btn plain sm" id="w-prev">${icon('left', 'sm')}</button><h2 style="font-size:16px;text-transform:capitalize">${MONTHS[m - 1]} ${y}</h2><button class="icon-btn plain sm" id="w-next">${icon('right', 'sm')}</button></div>
+            <div class="month-head"><button class="icon-btn plain sm" id="w-prev">${icon('left', 'sm')}</button><h2 class="sm">${MONTHS[m - 1]} ${y}</h2><button class="icon-btn plain sm" id="w-next">${icon('right', 'sm')}</button></div>
             <div class="heat">${['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].map(x => `<span class="hd">${x}</span>`).join('')}
               ${'<i class="blank"></i>'.repeat(lead)}
               ${[...Array(nDays)].map((_, i) => { const iso = `${this.month}-${pad(i + 1)}`; return `<i class="${days.has(iso) ? 'on' : ''} ${iso === t ? 'today' : ''}" data-day="${iso}" role="button" title="Marcar/desmarcar">${i + 1}</i>`; }).join('')}
@@ -48,7 +48,7 @@ Views.treinos = {
             const last = d.workoutLog.filter(l => l.workoutId === w.id).pop();
             return `<div class="ex-row" data-w="${w.id}">
               <div class="thumb">${w.exercises.find(e => e.gif) ? this.img(w.exercises.find(e => e.gif).gif) : icon('dumbbell', 'lg')}</div>
-              <div class="grow" style="flex:1;min-width:0"><div style="font-weight:650">${esc(w.name)}</div>
+              <div class="grow" style="flex:1;min-width:0"><div class="nm" style="font-weight:500">${esc(w.name)}</div>
                 <div class="muted" style="font-size:13px">${w.exercises.length} exercícios · ${sets} séries${last ? ` · último ${relDay(last.date).toLowerCase()}` : ''}</div></div>
               <button class="icon-btn" data-play="${w.id}" aria-label="Começar">${icon('play', 'sm')}</button></div>`;
           }).join('')}</div>` : UI.empty('Nenhum treino', 'Crie seus treinos com exercícios, séries e descanso.')}
@@ -90,7 +90,7 @@ Views.treinos = {
       <div class="h2">Exercícios<button class="btn sm" id="wd-addex">${icon('plus', 'sm')} Exercício</button></div>
       ${w.exercises.length ? `<div class="list">${w.exercises.map((e, i) => `<div class="ex-row" data-ex="${e.id}">
         <div class="thumb">${e.gif ? this.img(e.gif) : icon('image')}</div>
-        <div style="flex:1;min-width:0"><div style="font-weight:650">${esc(e.name)}</div>
+        <div style="flex:1;min-width:0"><div class="nm">${esc(e.name)}</div>
           <div class="muted" style="font-size:13px">${e.sets} × ${esc(e.reps)}${e.weight ? ` · ${esc(e.weight)}` : ''} · descanso ${e.rest}s</div></div>
         <div class="flex" style="gap:2px">
           <button class="icon-btn plain sm" data-up="${i}" aria-label="Subir" ${i === 0 ? 'disabled style="opacity:.3"' : ''}>${icon('arrowup', 'sm')}</button>
@@ -243,7 +243,7 @@ Views.treinos = {
       $('[data-next]', el).onclick = () => { if (state.i < n - 1) { state.i++; state.set = 0; draw(); } else finish(); };
       $('[data-list]', el).onclick = () => {
         const s2 = UI.sheet(`<div class="sheet-head"><h2>Exercícios</h2><button class="icon-btn plain" data-close>${icon('x')}</button></div>
-          <div class="list">${w.exercises.map((x, k) => `<button class="row click" data-k="${k}" style="text-align:left;${k === state.i ? 'background:var(--ink);color:var(--on-ink)' : ''}"><span class="grow">${k + 1}. ${esc(x.name)}</span><span style="font-size:13px;opacity:.7">${x.sets}×${esc(x.reps)}</span></button>`).join('')}</div>`);
+          <div class="list">${w.exercises.map((x, k) => `<button class="row click ${k === state.i ? 'on' : ''}" data-k="${k}" style="text-align:left"><span class="grow">${k + 1}. ${esc(x.name)}</span><span class="num" style="font-size:13px;opacity:.7">${x.sets}×${esc(x.reps)}</span></button>`).join('')}</div>`);
         $$('[data-k]', s2.el).forEach(b => b.onclick = () => { state.i = +b.dataset.k; state.set = 0; s2.close(); draw(); });
       };
       $('[data-done]', el).onclick = () => {

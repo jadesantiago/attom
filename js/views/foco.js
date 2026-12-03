@@ -59,9 +59,9 @@ Views.foco = {
             <div class="center"><div class="time" id="f-time">00:00</div><div class="mode">${modeName[t.mode]}${t.label && t.mode === 'focus' ? ' · ' + esc(t.label) : ''}</div></div></div>
           <div class="pomo-dots">${[...Array(s.every)].map((_, i) => `<i class="${i < t.count % s.every ? 'on' : ''}"></i>`).join('')}</div>
           <div class="focus-ctrl">
-            <button class="icon-btn" id="f-reset" aria-label="Reiniciar" style="width:52px;height:52px">${icon('reset')}</button>
-            <button class="btn primary lg" id="f-play" style="min-width:150px">${t.running ? icon('pause') + ' Pausar' : icon('play') + ' Começar'}</button>
-            <button class="icon-btn" id="f-skip" aria-label="Pular" style="width:52px;height:52px">${icon('skip')}</button>
+            <button class="icon-btn xl" id="f-reset" aria-label="Reiniciar">${icon('reset')}</button>
+            <button class="btn primary lg" id="f-play">${t.running ? icon('pause') + ' Pausar' : icon('play') + ' Começar'}</button>
+            <button class="icon-btn xl" id="f-skip" aria-label="Pular">${icon('skip')}</button>
           </div>
           <div class="field" style="width:100%;max-width:340px;margin:0"><label>Focando em</label>
             <input class="input" id="f-label" list="f-labels" value="${esc(t.label)}" placeholder="Matéria ou tarefa (opcional)">

@@ -33,7 +33,7 @@ Views.metas = {
     $$('[data-inc]', el).forEach(b => b.onclick = () => {
       const g = d.goals.find(x => x.id === b.dataset.inc);
       g.current = Math.max(0, (+g.current || 0) + +b.dataset.v);
-      if (+g.target > 0 && g.current >= +g.target && +b.dataset.v > 0) { Reminders.vibrate([80, 50, 80, 50, 200]); UI.toast('Meta batida! 🎉'); }
+      if (+g.target > 0 && g.current >= +g.target && +b.dataset.v > 0) { Reminders.vibrate([80, 50, 80, 50, 200]); UI.toast('Meta concluída'); }
       Store.save(); App.render();
     });
     $$('[data-ms]', el).forEach(b => b.onclick = () => {
@@ -47,9 +47,9 @@ Views.metas = {
     const p = this.pct(g);
     return `<div class="card white" data-g="${g.id}" style="cursor:pointer">
       <div class="flex between" style="align-items:flex-start"><h3 style="${g.done ? 'text-decoration:line-through;color:var(--muted)' : ''}">${esc(g.title)}</h3>${UI.ring(p, 40, 4, p >= 1 ? 'var(--ok)' : 'var(--ink)')}</div>
-      ${+g.target > 0 ? `<div class="flex between mt-s"><span><b style="font-size:20px">${g.current || 0}</b><span class="muted"> / ${g.target} ${esc(g.unit || '')}</span></span>
+      ${+g.target > 0 ? `<div class="flex between mt-s"><span><b class="num" style="font-size:20px">${g.current || 0}</b><span class="muted"> / ${g.target} ${esc(g.unit || '')}</span></span>
         <span class="flex"><button class="icon-btn sm" data-inc="${g.id}" data-v="-1" aria-label="Diminuir">−</button><button class="icon-btn sm" data-inc="${g.id}" data-v="1" aria-label="Aumentar">${icon('plus', 'sm')}</button></span></div>` : ''}
-      ${g.milestones.length ? `<div class="list mt-s" style="gap:4px">${g.milestones.map(m => `<button class="flex" data-ms="${g.id}:${m.id}" style="text-align:left;padding:4px 0;gap:10px"><span class="check ${m.done ? 'on' : ''}" style="width:20px;height:20px">${icon('check')}</span><span style="${m.done ? 'text-decoration:line-through;color:var(--muted)' : ''}">${esc(m.t)}</span></button>`).join('')}</div>` : ''}
+      ${g.milestones.length ? `<div class="list mt-s" style="gap:4px">${g.milestones.map(m => `<button class="flex" data-ms="${g.id}:${m.id}" style="text-align:left;padding:4px 0;gap:10px"><span class="check sm ${m.done ? 'on' : ''}">${icon('check')}</span><span style="${m.done ? 'text-decoration:line-through;color:var(--muted)' : ''}">${esc(m.t)}</span></button>`).join('')}</div>` : ''}
       ${!(+g.target > 0) && !g.milestones.length ? `<button class="btn sm mt-s" data-gdone="${g.id}">${g.done ? 'Reabrir' : icon('check', 'sm') + ' Marcar como concluída'}</button>` : ''}
       ${g.due ? `<div class="muted mt-s" style="font-size:12.5px">Prazo ${fmtDate(g.due, { short: true })}</div>` : ''}</div>`;
   },

@@ -126,7 +126,7 @@ Views.calendario = {
     const sh = UI.sheet(`
       <div class="sheet-head"><h2>${isNew ? 'Novo' : 'Editar'}</h2><button class="icon-btn plain" data-close aria-label="Fechar">${icon('x')}</button></div>
       <div class="seg mb" data-kind><button type="button" data-k="tarefa" class="${ev.kind === 'tarefa' ? 'on' : ''}">Tarefa</button><button type="button" data-k="compromisso" class="${ev.kind === 'compromisso' ? 'on' : ''}">Compromisso</button></div>
-      <div class="field"><input class="input" name="title" placeholder="O que vai fazer?" value="${esc(ev.title)}" style="font-size:17px;font-weight:550"></div>
+      <div class="field"><input class="input title-in" name="title" placeholder="O que vai fazer?" value="${esc(ev.title)}"></div>
       <div class="field"><label>Etiqueta</label>${UI.tagChips(ev.tag)}</div>
       <div class="field"><label>Data</label><input class="input" type="date" name="date" value="${ev.date}"></div>
       <div class="fields-2">

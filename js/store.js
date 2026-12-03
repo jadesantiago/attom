@@ -141,6 +141,8 @@ function seed(d) {
 
 /* ============ Dates ============ */
 function pad(n) { return String(n).padStart(2, '0'); }
+function fmtNum(n) { return Number(n || 0).toLocaleString('pt-BR'); }
+function fmtL(ml, unit = true) { return (Number(ml || 0) / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + (unit ? ' L' : ''); }
 function toISO(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
 function todayISO() { return toISO(new Date()); }
 function parseISO(s) { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); }

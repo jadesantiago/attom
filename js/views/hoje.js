@@ -17,14 +17,11 @@ Views.hoje = {
     const sd = parseISO(sel), monday = addDays(sel, -((sd.getDay() + 6) % 7));
     const week = [...Array(7)].map((_, i) => addDays(monday, i));
 
-    const hour = new Date().getHours();
-    const hello = hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
-    const name = d.settings.user ? `, ${esc(d.settings.user)}` : '';
 
     const notifBanner = Reminders.supported() && Reminders.permission() === 'default' && d.settings.notif
       ? `<div class="banner">${icon('bell')}<div class="grow"><b>Ative as notificações</b>Para receber lembretes com vibração.</div><button class="btn sm" id="h-notif">Ativar</button></div>` : '';
     const installBanner = App.installEvt && !App.isStandalone()
-      ? `<div class="banner" style="background:var(--card);color:var(--ink)">${icon('download')}<div class="grow"><b>Instale o Attom</b>Atalho na área de trabalho ou tela inicial.</div><button class="btn sm primary" id="h-install">Instalar</button></div>` : '';
+      ? `<div class="banner soft">${icon('download')}<div class="grow"><b>Instale o Attom</b>Atalho na área de trabalho ou tela inicial.</div><button class="btn sm primary" id="h-install">Instalar</button></div>` : '';
 
     const groups = [
       ['Manhã', 'sunrise', e => e.start && toMin(e.start) < 720],
@@ -36,7 +33,7 @@ Views.hoje = {
     el.innerHTML = `
       ${notifBanner}${installBanner}
       <div class="head">
-        <div><h1>${sel === t ? 'hoje' : esc(relDay(sel).toLowerCase())}</h1><div class="sub">${hello}${name} · ${fmtDate(sel)}</div></div>
+        <div><h1>${sel === t ? 'Hoje' : esc(relDay(sel))}</h1><div class="sub">${fmtDate(sel)}</div></div>
         <div class="actions">
           <span class="chip">${icon('check')}${done}/${evs.length}</span>
           <span class="chip">${icon('clock')}${hrs(doneMin)} de ${hrs(planned)} h</span>
@@ -84,8 +81,8 @@ Views.hoje = {
         <div class="txt">${e.tag ? `<b>${TAGS[e.tag]}:</b> ` : ''}${esc(e.title)}</div>
         <div class="meta">${e.start ? `<span>${e.start}${e.end ? '–' + e.end : ''}</span>` : ''}
           ${e.kind === 'compromisso' ? '<span>Compromisso</span>' : ''}
-          ${e.repeat && e.repeat !== 'none' ? `<span class="flex" style="gap:3px">${icon('repeat', 'sm')}</span>` : ''}
-          ${e.remind ? `<span class="flex bell" style="gap:3px">${icon('bell', 'sm')}${e.reminders.map(m => m === 0 ? 'na hora' : m >= 60 ? (m / 60).toString().replace('.', ',') + 'h' : m + 'min').join(', ')}</span>` : ''}
+          ${e.repeat && e.repeat !== 'none' ? `<span class="flex">${icon('repeat', 'sm')}</span>` : ''}
+          ${e.remind ? `<span class="flex bell">${icon('bell', 'sm')}${e.reminders.map(m => m === 0 ? 'na hora' : m >= 60 ? (m / 60).toString().replace('.', ',') + 'h' : m + 'min').join(', ')}</span>` : ''}
         </div>
       </div>
       <div class="side">${durTxt ? `<span class="pill">${durTxt}</span>` : ''}</div>
@@ -113,19 +110,27 @@ Views.hoje = {
     const shop = d.shopping.filter(x => !x.done).length;
     const goals = d.goals.length ? Math.round(d.goals.reduce((a, g) => a + Views.metas.pct(g), 0) / d.goals.length * 100) : 0;
     const kcal = (day.meals || []).reduce((a, m) => a + (+m.kcal || 0), 0);
+    const pct = Math.min(1, water / s.water.goal);
+    const left = Math.max(0, Math.ceil((s.water.goal - water) / s.water.cup));
+    const row = (href, ic, label, value, unit) =>
+      `<a href="${href}">${icon(ic)}<span class="lb">${label}</span><span class="vl">${value}${unit ? `<small> ${unit}</small>` : ''}</span>${icon('right', 'chev')}</a>`;
     return `${hl}
-      <div class="tiles">
-        <a class="tile" href="#/dieta"><div class="top">Água <button class="icon-btn sm" data-water="${s.water.cup}" aria-label="Adicionar ${s.water.cup} ml de água" style="background:var(--surface);color:var(--ink);margin:-6px -4px -6px 0">${icon('plus', 'sm')}</button></div>
-          <div class="big">${(water / 1000).toFixed(1).replace('.', ',')}<small> / ${(s.water.goal / 1000).toFixed(1).replace('.', ',')} L</small></div>
-          <div class="progress"><i style="width:${Math.min(100, water / s.water.goal * 100)}%;background:#5D8CC2"></i></div></a>
-        <a class="tile" href="#/foco"><div class="top">Foco hoje ${icon('timer', 'sm')}</div><div class="big">${focusMin}<small> min</small></div></a>
-        <a class="tile" href="#/estudos"><div class="top">Revisões ${icon('study', 'sm')}</div><div class="big">${dueTopics}<small> ${dueTopics === 1 ? 'tópico' : 'tópicos'}</small></div></a>
-        <a class="tile" href="#/treinos"><div class="top">Sequência ${icon('flame', 'sm')}</div><div class="big">${streak}<small> ${streak === 1 ? 'dia' : 'dias'}</small></div></a>
-        <a class="tile" href="#/dieta"><div class="top">Calorias ${icon('coffee', 'sm')}</div><div class="big">${kcal}<small> / ${s.diet.kcal}</small></div></a>
-        <a class="tile" href="#/compras"><div class="top">Compras ${icon('cart', 'sm')}</div><div class="big">${shop}<small> ${shop === 1 ? 'item' : 'itens'}</small></div></a>
-        <a class="tile" href="#/metas" style="grid-column:1/-1"><div class="top">Metas 2027 ${icon('target', 'sm')}</div>
-          <div class="flex between"><div class="big">${goals}%<small> concluído</small></div><span class="muted" style="font-size:13px">${d.goals.length} metas</span></div>
-          <div class="progress"><i style="width:${goals}%"></i></div></a>
+      <a class="water-card" href="#/dieta">
+        <div class="glass-sm"><i style="height:${pct * 100}%"></i></div>
+        <div class="grow">
+          <span class="k">Água hoje</span>
+          <div class="figure">${fmtL(water, false)}<span class="unit"> / ${fmtL(s.water.goal)}</span></div>
+          <span class="muted small">${left ? `${left} ${left === 1 ? 'copo' : 'copos'} de ${s.water.cup} ml para a meta` : 'Meta do dia concluída'}</span>
+        </div>
+        <button class="btn sm primary" data-water="${s.water.cup}" aria-label="Adicionar ${s.water.cup} ml de água">${icon('plus', 'sm')}${s.water.cup} ml</button>
+      </a>
+      <div class="glance">
+        ${row('#/foco', 'timer', 'Foco hoje', fmtNum(focusMin), 'min')}
+        ${row('#/estudos', 'study', 'Revisões pendentes', fmtNum(dueTopics), dueTopics === 1 ? 'tópico' : 'tópicos')}
+        ${row('#/treinos', 'flame', 'Sequência de treinos', fmtNum(streak), streak === 1 ? 'dia' : 'dias')}
+        ${row('#/dieta', 'coffee', 'Calorias', fmtNum(kcal), `/ ${fmtNum(s.diet.kcal)} kcal`)}
+        ${row('#/compras', 'cart', 'Lista de compras', fmtNum(shop), shop === 1 ? 'item' : 'itens')}
+        ${row('#/metas', 'target', 'Metas 2027', `${goals}%`, `de ${d.goals.length} ${d.goals.length === 1 ? 'meta' : 'metas'}`)}
       </div>`;
   }
 };

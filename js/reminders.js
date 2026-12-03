@@ -15,7 +15,7 @@ const Reminders = {
     const p = await Notification.requestPermission();
     if (p === 'granted') {
       UI.toast('Notificações ativadas');
-      this.notify('Attom', 'Pronto! Os lembretes vão aparecer assim.', { tag: 'welcome' });
+      this.notify('Attom', 'Os lembretes vão aparecer assim', { tag: 'welcome' });
     }
     App.refreshChrome();
     return p;

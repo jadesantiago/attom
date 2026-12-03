@@ -17,8 +17,8 @@ Views.dieta = {
     day.lastAdd = Date.now();
     Store.save();
     const goal = Store.data.settings.water.goal;
-    if (ml > 0 && day.water >= goal && day.water - ml < goal) { Reminders.vibrate([80, 50, 200]); UI.toast('Meta de água batida! 💧'); }
-    else UI.toast(ml > 0 ? `+${ml} ml · ${day.water} ml hoje` : `${day.water} ml hoje`);
+    if (ml > 0 && day.water >= goal && day.water - ml < goal) { Reminders.vibrate([80, 50, 200]); UI.toast('Meta de água do dia concluída'); }
+    else UI.toast(ml > 0 ? `+${ml} ml · ${fmtL(day.water)} hoje` : `${fmtL(day.water)} hoje`);
     if (App.route === 'dieta') App.render();
   },
 
@@ -40,8 +40,8 @@ Views.dieta = {
               <div class="glass"><i style="height:${pct * 100}%"></i><b>${Math.round(pct * 100)}%</b></div>
               <div style="flex:1">
                 <div class="lbl">Água ${this.sel === t ? 'hoje' : ''}</div>
-                <div style="font-size:28px;font-weight:700;letter-spacing:-.02em">${day.water || 0}<span class="muted" style="font-size:15px;font-weight:500"> / ${w.goal} ml</span></div>
-                <div class="muted" style="font-size:13px">${Math.max(0, Math.ceil((w.goal - (day.water || 0)) / w.cup))} copos de ${w.cup} ml para a meta</div>
+                <div class="figure">${fmtL(day.water, false)}<span class="unit"> / ${fmtL(w.goal)}</span></div>
+                <div class="muted small">${Math.max(0, Math.ceil((w.goal - (day.water || 0)) / w.cup))} copos de ${w.cup} ml para a meta</div>
                 <div class="flex wrap mt-s">
                   ${[w.cup, 500].filter((v, i, a) => a.indexOf(v) === i).map(v => `<button class="btn sm primary" data-w="${v}">+${v} ml</button>`).join('')}
                   <button class="btn sm" data-w="-${w.cup}" aria-label="Desfazer">−${w.cup}</button>
@@ -55,14 +55,14 @@ Views.dieta = {
         </div>
         <div>
           <div class="macro">
-            <div class="card"><div class="flex between"><span class="lbl">Calorias</span>${UI.ring(kcal / s.diet.kcal, 34, 4)}</div><div style="font-size:22px;font-weight:650">${kcal}<span class="muted" style="font-size:13px;font-weight:500"> / ${s.diet.kcal} kcal</span></div></div>
-            <div class="card"><div class="flex between"><span class="lbl">Proteína</span>${UI.ring(prot / s.diet.prot, 34, 4, 'var(--accent)')}</div><div style="font-size:22px;font-weight:650">${prot}<span class="muted" style="font-size:13px;font-weight:500"> / ${s.diet.prot} g</span></div></div>
+            <div class="card"><div class="flex between"><span class="lbl">Calorias</span>${UI.ring(kcal / s.diet.kcal, 34, 4)}</div><div class="figure">${fmtNum(kcal)}<span class="unit"> / ${fmtNum(s.diet.kcal)} kcal</span></div></div>
+            <div class="card"><div class="flex between"><span class="lbl">Proteína</span>${UI.ring(prot / s.diet.prot, 34, 4, 'var(--accent)')}</div><div class="figure">${fmtNum(prot)}<span class="unit"> / ${fmtNum(s.diet.prot)} g</span></div></div>
           </div>
           <div class="h2">Refeições <span class="flex"><button class="btn sm ghost" id="dt-copy" title="Copiar refeições do dia anterior">${icon('repeat', 'sm')} Repetir ontem</button><button class="btn sm" id="dt-add">${icon('plus', 'sm')} Alimento</button></span></div>
           ${day.meals.length ? MEALS.filter(m => day.meals.some(x => x.meal === m)).map(m => {
             const items = day.meals.filter(x => x.meal === m);
-            return `<div class="section-label">${m}<span style="margin-left:auto">${items.reduce((a, x) => a + (+x.kcal || 0), 0)} kcal</span></div>
-              <div class="list">${items.map(x => `<div class="row click" data-m="${x.id}"><span class="grow"><span class="title">${esc(x.food)}</span>${x.qty ? `<span class="muted" style="font-size:13px"> · ${esc(x.qty)}</span>` : ''}</span><span class="muted" style="font-size:13px">${x.kcal || 0} kcal${x.prot ? ' · ' + x.prot + ' g prot' : ''}</span></div>`).join('')}</div>`;
+            return `<div class="section-label">${m}<span class="num" style="margin-left:auto">${fmtNum(items.reduce((a, x) => a + (+x.kcal || 0), 0))} kcal</span></div>
+              <div class="list">${items.map(x => `<div class="row click" data-m="${x.id}"><span class="grow"><span class="title">${esc(x.food)}</span>${x.qty ? `<span class="muted small"> · ${esc(x.qty)}</span>` : ''}</span><span class="muted small num">${fmtNum(x.kcal)} kcal${x.prot ? ' · ' + x.prot + ' g prot' : ''}</span></div>`).join('')}</div>`;
           }).join('') : UI.empty('Nada registrado', 'Anote o que comeu para acompanhar calorias e proteína.')}
           <button class="btn sm ghost mt" id="dt-goals">${icon('settings', 'sm')} Metas diárias</button>
         </div>

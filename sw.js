@@ -1,5 +1,5 @@
 /* Attom service worker: offline cache + notification clicks */
-const CACHE = 'attom-v2';
+const CACHE = 'attom-v3';
 const SHELL = [
   './', './index.html', './styles.css', './manifest.webmanifest',
   './js/icons.js', './js/store.js', './js/ui.js', './js/reminders.js', './js/sync.js', './js/app.js',

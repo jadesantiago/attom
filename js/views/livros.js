@@ -51,7 +51,7 @@ Views.livros = {
     return `<div class="book" data-book="${b.id}" role="button" tabindex="0">${this.coverHTML(b)}
       <div class="bt">${esc(b.title)}</div><div class="ba">${esc(b.author || '')}</div>
       ${b.status === 'lendo' ? `<div class="progress bar"><i style="width:${b.progress || 0}%"></i></div>` : ''}
-      ${b.status === 'lido' && b.rating ? `<div class="ba">${'★'.repeat(b.rating)}</div>` : ''}</div>`;
+      ${b.status === 'lido' && b.rating ? `<div class="ba stars-txt">${'★'.repeat(b.rating)}</div>` : ''}</div>`;
   },
 
   allHighlights() {
@@ -202,7 +202,7 @@ Views.livros = {
         <li>Abra a unidade do Kindle → pasta <b>documents</b>.</li>
         <li>Selecione o arquivo <b>My Clippings.txt</b> abaixo.</li>
       </ol>
-      ${fsa ? `<div class="card mb"><div class="flex between wrap"><div><b style="font-size:14.5px">Sincronização com 1 clique</b><div class="muted" style="font-size:13px">${k.fileName ? `Vinculado a ${esc(k.fileName)}${k.lastSync ? ' · última vez ' + new Date(k.lastSync).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : ''}` : 'Vincule o arquivo uma vez; depois é só conectar o Kindle e tocar em Sincronizar.'}</div></div>
+      ${fsa ? `<div class="card mb"><div class="flex between wrap"><div><b>Sincronização com 1 clique</b><div class="muted small">${k.fileName ? `Vinculado a ${esc(k.fileName)}${k.lastSync ? ' · última vez ' + new Date(k.lastSync).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : ''}` : 'Vincule o arquivo uma vez; depois é só conectar o Kindle e tocar em Sincronizar.'}</div></div>
         <div class="flex">${k.fileName ? `<button class="btn primary sm" id="k-sync">${icon('refresh', 'sm')} Sincronizar</button>` : ''}<button class="btn sm" id="k-link">${k.fileName ? 'Trocar' : 'Vincular arquivo'}</button></div></div></div>` : ''}
       <div class="drop" id="k-drop">${icon('upload', 'lg')}<div class="mt-s"><b style="color:var(--ink)">Escolher My Clippings.txt</b><br><span style="font-size:13px">ou arraste o arquivo para cá</span></div></div>
       <details class="mt"><summary class="muted" style="cursor:pointer;font-size:14px">Colar destaques de outro lugar (ex.: read.amazon.com/notebook)</summary>

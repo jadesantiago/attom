@@ -16,13 +16,13 @@ Views.estudos = {
       <div class="grid two mb">
         <div class="countdown">
           <div><div class="l">${esc(s.examName || 'Prova')}</div>
-            ${days !== null ? `<div class="n">${Math.max(0, days)}</div><div class="l">${days > 0 ? 'dias até a prova' : days === 0 ? 'É hoje. Boa prova!' : 'prova já passou'} · ${fmtDate(s.examDate, { short: true })}</div>`
-              : `<div class="n" style="font-size:24px;margin-top:8px">Defina a data</div><div class="l">para ver a contagem regressiva</div>`}</div>
+            ${days !== null ? `<div class="n">${Math.max(0, days)}</div><div class="l">${days > 0 ? 'dias até a prova' : days === 0 ? 'a prova é hoje' : 'prova já passou'} · ${fmtDate(s.examDate, { short: true })}</div>`
+              : `<div class="n sm">Defina a data</div><div class="l">para ver a contagem regressiva</div>`}</div>
           <button class="btn sm" id="e-date" style="background:var(--on-ink);color:var(--ink)">${icon('calendar', 'sm')} Data</button>
         </div>
         <div class="card">
           <div class="flex between"><span class="lbl">Questões hoje</span><span class="muted" style="font-size:13px">meta ${s.dailyGoal}</span></div>
-          <div class="flex between mt-s"><div class="stat"><span class="v">${answeredToday}<span class="muted" style="font-size:14px;font-weight:500"> / ${s.dailyGoal}</span></span></div>${UI.ring(answeredToday / (s.dailyGoal || 1), 52, 6)}</div>
+          <div class="flex between mt-s"><div class="stat"><span class="v">${answeredToday}<span class="unit"> / ${s.dailyGoal}</span></span></div>${UI.ring(answeredToday / (s.dailyGoal || 1), 52, 6)}</div>
           <div class="flex between mt-s"><span class="muted" style="font-size:13px">Revisões pendentes</span><b>${due.length}</b></div>
         </div>
       </div>
@@ -89,7 +89,7 @@ Views.estudos = {
   practiceView() {
     const p = this.practice, d = Store.data;
     if (p.i >= p.ids.length) {
-      return `<div class="q-card" style="text-align:center"><div class="year" style="font-size:54px">${p.right}/${p.ids.length}</div>
+      return `<div class="q-card" style="text-align:center"><div class="score">${p.right}/${p.ids.length}</div>
         <p class="muted">acertos nesta rodada</p><div class="flex" style="justify-content:center"><button class="btn" id="p-exit">Voltar</button><button class="btn primary" id="p-again">Praticar de novo</button></div></div>`;
     }
     const q = d.questions.find(x => x.id === p.ids[p.i]);
@@ -124,7 +124,7 @@ Views.estudos = {
             return `<div class="br"><span class="ellipsis">${esc(s)}</span><div class="progress"><i style="width:${p}%;background:${p >= 70 ? 'var(--ok)' : p >= 50 ? 'var(--accent)' : 'var(--warn)'}"></i></div><span class="v">${p}%</span></div>`;
           }).join('')}</div>` : '<p class="muted">Responda questões para ver seu desempenho.</p>'}</div>
         <div class="card white"><h3 class="mb">Matérias</h3>
-          <div class="list">${d.subjects.map(s => `<div class="flex between" style="padding:6px 0;border-bottom:1px solid var(--line)"><span>${esc(s)}</span><span class="muted" style="font-size:13px">${topicsBy[s] || 0} tópicos · ${d.questions.filter(q => q.subject === s).length} questões</span></div>`).join('')}</div>
+          <div class="list">${d.subjects.map(s => `<div class="flex between" style="padding:8px 0;border-bottom:1px solid var(--line)"><span>${esc(s)}</span><span class="muted" style="font-size:13px">${topicsBy[s] || 0} tópicos · ${d.questions.filter(q => q.subject === s).length} questões</span></div>`).join('')}</div>
           <button class="btn sm mt" id="e-subjects">${icon('edit', 'sm')} Editar matérias</button></div>
       </div>`;
   },
