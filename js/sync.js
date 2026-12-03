@@ -184,6 +184,7 @@ const Sync = {
       const key = await this.keyFor(this.meta.code), id = this.meta.id;
       for (let attempt = 0; attempt < 4; attempt++) {
         const remote = await this.pull(id);
+        const rev = Store.rev;                  // snapshot point for local edits
         const local = this.pick(Store.data);
         let merged = local, remoteState = null;
         if (remote) {
@@ -196,6 +197,8 @@ const Sync = {
           const res = await this.push(id, await this.encrypt(merged, key), remote ? remote.etag : null);
           if (res.conflict) continue;           // someone wrote in between: pull again and re-merge
         }
+        // Edited while we were on the network? Don't overwrite: keep the old base and merge again.
+        if (Store.rev !== rev) { if (attempt < 3) continue; deferred = true; break; }
         if (localChanged) { this.apply(merged); App.render(); }
         this.meta.base = merged; this.meta.lastSync = Date.now(); this.saveMeta();
         this.setStatus('ok', '');

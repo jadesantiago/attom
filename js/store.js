@@ -75,7 +75,9 @@ const Store = {
     if (!raw) this.save();
     return this.data;
   },
+  rev: 0, // bumps on every save; lets cloud sync detect edits made while it was waiting on the network
   save() {
+    this.rev++;
     try { localStorage.setItem(KEY, JSON.stringify(this.data)); }
     catch (e) { UI && UI.toast('Sem espaço para salvar. Exporte um backup em Ajustes.'); }
     this.listeners.forEach(fn => { try { fn(); } catch (e) { console.error(e); } });
