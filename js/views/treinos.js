@@ -6,15 +6,17 @@ const exGif = id => `https://static.exercisedb.dev/media/${id}.gif`;
 
 /* Plano A/B/C/D: bilateral, basic lifts, D is cardio under 1h.
    Fixed ids so two devices that create it at once merge into one copy. */
-const PLAN_VERSION = 3;
-/* Exercises taken out of the plan; a saved copy still carrying one of these names gets the current one */
-const PLAN_RETIRED = ['Elevação pélvica com barra', 'Hiperextensão 45° (foco em glúteo)', 'Panturrilha em pé', 'Abdominal na máquina'];
+const PLAN_VERSION = 4;
+/* Every exercise and workout name the plan ever shipped with. A saved plan workout made only of these
+   was never customised, so it is replaced by the current version; one with anything else is left alone. */
+const PLAN_KNOWN = new Set(['Elevação pélvica com barra', 'Hiperextensão 45° (foco em glúteo)', 'Panturrilha em pé', 'Abdominal na máquina',
+  'Levantamento terra romeno', 'Leg press com pés altos', 'Agachamento sumô', 'Panturrilha sentada', 'Mesa flexora', 'Cadeira abdutora', 'Prancha']);
 const PLAN = [
-  { id: 'plan-a', name: 'Treino A · Quadríceps e glúteos', ex: [
+  { id: 'plan-a', name: 'Treino A · Quadríceps', ex: [
     ['Agachamento livre', 'qXTaZnJ', 4, '8-10', 120, 'Desça até a coxa passar da paralela, tronco firme'],
     ['Leg press 45°', '10Z2DXU', 4, '10-12', 90, 'Pés na largura do quadril, não tire o quadril do banco'],
     ['Cadeira extensora', 'my33uHU', 3, '12-15', 60, 'Segure 1 s no alto'],
-    ['Agachamento sumô', 'dzz6BiV', 4, '10-12', 90, 'Pés bem afastados e virados para fora. No Smith ou com um halter segurado entre as pernas'],
+    ['Cadeira adutora', 'oHsrypV', 3, '15', 60, 'Volte devagar, sem deixar o peso bater'],
     ['Panturrilha sentada', 'bOOdeyc', 4, '15', 45, 'Amplitude total, pausa embaixo'],
     ['Abdominal no chão', 'TFqbd8t', 3, '15-20', 45, 'Suba só até tirar as escápulas do chão, sem puxar o pescoço']
   ] },
@@ -27,12 +29,12 @@ const PLAN = [
     ['Rosca direta com barra', '25GPyDY', 3, '10-12', 60, 'Sem balançar o tronco'],
     ['Tríceps na polia com corda', 'dU605di', 3, '12', 60, 'Cotovelos colados ao corpo']
   ] },
-  { id: 'plan-c', name: 'Treino C · Posteriores e glúteos', ex: [
-    ['Levantamento terra romeno', 'wQ2c4XD', 4, '8-10', 120, 'Joelhos levemente flexionados, barra rente às pernas'],
-    ['Mesa flexora', '17lJ1kr', 4, '10-12', 75, ''],
-    ['Leg press com pés altos', 'tj41Nu6', 3, '10-12', 90, 'Pés no alto e afastados para puxar mais glúteo'],
-    ['Cadeira abdutora', 'CHpahtl', 3, '15', 60, ''],
-    ['Panturrilha sentada', 'bOOdeyc', 4, '15', 45, ''],
+  { id: 'plan-c', name: 'Treino C · Posteriores, glúteos e dorsal', ex: [
+    ['Mesa flexora', '17lJ1kr', 4, '10-12', 75, 'Quadril colado no banco'],
+    ['Agachamento sumô com halter', 'dzz6BiV', 4, '10-12', 90, 'Pés bem afastados e virados para fora, halter pendurado entre as pernas, tronco reto'],
+    ['Cadeira abdutora', 'CHpahtl', 4, '15', 60, 'Tronco levemente inclinado à frente pega mais glúteo'],
+    ['Puxada supinada', 'xBYcQHj', 4, '10-12', 90, 'Pegada por baixo na largura dos ombros, puxe até o queixo'],
+    ['Pulldown com braços estendidos', 'x69MAlq', 3, '12-15', 60, 'Braços quase retos, leve a barra até a coxa sentindo a dorsal'],
     ['Prancha', 'VBAWRPG', 3, '40 s', 45, 'Sem carga, corpo alinhado']
   ] },
   { id: 'plan-d', name: 'Treino D · Cardio', ex: [
@@ -132,12 +134,12 @@ Views.treinos = {
       dd.workouts.unshift(...plan);
       PLAN.forEach(p => {
         const w = dd.workouts.find(x => x.id === p.id); if (!w) return;
-        w.exercises.forEach(e => {
-          const i = PLAN_RETIRED.includes(e.name) && e.id.startsWith(p.id + '-') ? +e.id.slice(p.id.length + 1) : -1;
-          if (!p.ex[i]) return;
-          const [name, gid, sets, reps, rest, notes] = p.ex[i];
-          Object.assign(e, { name, gif: exGif(gid), sets, reps, rest, notes });
-        });
+        const cur = new Set(p.ex.map(x => x[0]));
+        const untouched = w.exercises.every(e => PLAN_KNOWN.has(e.name) || cur.has(e.name));
+        if (!untouched || w.exercises.every((e, i) => p.ex[i] && e.name === p.ex[i][0]) && w.exercises.length === p.ex.length) return;
+        const weight = Object.fromEntries(w.exercises.map(e => [e.name, e.weight]));
+        if (w.name.startsWith(p.name.slice(0, 10))) w.name = p.name; // keep a custom name
+        w.exercises = p.ex.map(([name, gid, sets, reps, rest, notes], i) => ({ id: `${p.id}-${i}`, name, gif: exGif(gid), sets, reps, weight: weight[name] || '', rest, notes }));
       });
       dd.settings.workout.plan = PLAN_VERSION;
     });
