@@ -6,15 +6,17 @@ const exGif = id => `https://static.exercisedb.dev/media/${id}.gif`;
 
 /* Plano A/B/C/D: bilateral, basic lifts, D is cardio under 1h.
    Fixed ids so two devices that create it at once merge into one copy. */
-const PLAN_VERSION = 2;
+const PLAN_VERSION = 3;
+/* Exercises taken out of the plan; a saved copy still carrying one of these names gets the current one */
+const PLAN_RETIRED = ['Elevação pélvica com barra', 'Hiperextensão 45° (foco em glúteo)', 'Panturrilha em pé', 'Abdominal na máquina'];
 const PLAN = [
   { id: 'plan-a', name: 'Treino A · Quadríceps e glúteos', ex: [
     ['Agachamento livre', 'qXTaZnJ', 4, '8-10', 120, 'Desça até a coxa passar da paralela, tronco firme'],
     ['Leg press 45°', '10Z2DXU', 4, '10-12', 90, 'Pés na largura do quadril, não tire o quadril do banco'],
     ['Cadeira extensora', 'my33uHU', 3, '12-15', 60, 'Segure 1 s no alto'],
-    ['Hiperextensão 45° (foco em glúteo)', 'zhMwOwE', 4, '12-15', 75, 'Pés virados para fora, costas levemente arredondadas, suba apertando o glúteo'],
-    ['Panturrilha em pé', 'ykUOVze', 4, '12-15', 60, 'Amplitude total, pausa embaixo'],
-    ['Abdominal na máquina', 'eXFXCY0', 3, '15', 45, '']
+    ['Agachamento sumô', 'dzz6BiV', 4, '10-12', 90, 'Pés bem afastados e virados para fora. No Smith ou com um halter segurado entre as pernas'],
+    ['Panturrilha sentada', 'bOOdeyc', 4, '15', 45, 'Amplitude total, pausa embaixo'],
+    ['Abdominal no chão', 'TFqbd8t', 3, '15-20', 45, 'Suba só até tirar as escápulas do chão, sem puxar o pescoço']
   ] },
   { id: 'plan-b', name: 'Treino B · Superiores', ex: [
     ['Desenvolvimento com halteres', 'znQUdHY', 4, '8-10', 90, 'Sentada, encosto quase reto'],
@@ -128,12 +130,15 @@ Views.treinos = {
         exercises: p.ex.map(([name, gid, sets, reps, rest, notes], i) => ({ id: `${p.id}-${i}`, name, gif: exGif(gid), sets, reps, weight: '', rest, notes }))
       }));
       dd.workouts.unshift(...plan);
-      // v2: hip thrust swapped out of Treino A, unless it was already edited
-      const a = dd.workouts.find(w => w.id === 'plan-a'), old = a && a.exercises.find(e => e.id === 'plan-a-3' && e.name === 'Elevação pélvica com barra');
-      if (old) {
-        const [name, gid, sets, reps, rest, notes] = PLAN[0].ex[3];
-        Object.assign(old, { name, gif: exGif(gid), sets, reps, rest, notes });
-      }
+      PLAN.forEach(p => {
+        const w = dd.workouts.find(x => x.id === p.id); if (!w) return;
+        w.exercises.forEach(e => {
+          const i = PLAN_RETIRED.includes(e.name) && e.id.startsWith(p.id + '-') ? +e.id.slice(p.id.length + 1) : -1;
+          if (!p.ex[i]) return;
+          const [name, gid, sets, reps, rest, notes] = p.ex[i];
+          Object.assign(e, { name, gif: exGif(gid), sets, reps, rest, notes });
+        });
+      });
       dd.settings.workout.plan = PLAN_VERSION;
     });
   },

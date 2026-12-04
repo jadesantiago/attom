@@ -1,5 +1,5 @@
 /* Attom service worker: offline cache + notification clicks */
-const CACHE = 'attom-v10';
+const CACHE = 'attom-v11';
 const GIFS = 'attom-gifs'; // exercise demonstrations, kept across app updates so they work offline at the gym
 const SHELL = [
   './', './index.html', './styles.css', './manifest.webmanifest',
