@@ -378,13 +378,18 @@ Views.treinos = {
     };
     const quit = async () => {
       if (state.i === 0 && state.set === 0) { clearInterval(restTimer); state.lock && state.lock.release && state.lock.release(); sh.close(); return; }
-      const s2 = UI.sheet(`<div class="sheet-head"><h2>Sair do treino?</h2></div>
-        <div class="sheet-foot" style="flex-direction:column"><button class="btn primary" data-a="save">Salvar como feito</button><button class="btn" data-a="discard">Sair sem salvar</button><button class="btn ghost" data-close>Continuar treinando</button></div>`);
-      $$('[data-a]', s2.el).forEach(b => b.onclick = () => {
-        s2.close();
-        if (b.dataset.a === 'save') finish();
-        else { clearInterval(restTimer); state.lock && state.lock.release && state.lock.release(); sh.close(); }
-      });
+      const discard = () => { clearInterval(restTimer); state.lock && state.lock.release && state.lock.release(); sh.close(); };
+      MModal.open({ start: 'menu', views: {
+        menu: { title: 'Sair do treino?', rows: [
+          { label: 'Salvar como feito', icon: 'check', primary: true, onSelect: m => { m.close(); finish(); } },
+          { label: 'Continuar treinando', icon: 'play', onSelect: m => m.close() },
+          { label: 'Sair sem salvar', icon: 'trash', danger: true, onSelect: () => 'discard' }
+        ] },
+        discard: { title: 'Descartar este treino?', text: `As séries feitas hoje não vão contar na sua sequência.`, rows: [
+          { label: 'Descartar', icon: 'trash', danger: true, onSelect: m => { m.close(true); discard(); } },
+          { label: 'Voltar', icon: 'left', onSelect: () => 'menu' }
+        ] }
+      } });
     };
 
     const rest = (secs, next) => {

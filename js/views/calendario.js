@@ -48,6 +48,7 @@ Views.calendario = {
       const ev = Store.data.events.find(x => x.id === b.dataset.check);
       Store.set(() => toggleDone(ev, this.sel)); App.render();
     });
+    this.bindDrag(el);
     const nowLine = $('.dayblocks .now', el);
     if (nowLine && this.sel === t) setTimeout(() => nowLine.scrollIntoView({ block: 'center', behavior: 'smooth' }), 80);
   },
@@ -90,7 +91,8 @@ Views.calendario = {
     const loose = this.visible(this.sel).filter(e => !e.start);
     const from = Math.min(6, ...evs.map(e => Math.floor(toMin(e.start) / 60)));
     const to = 24, H = 56; // px per hour
-    let html = `<div class="dayblocks" style="height:${(to - from) * H}px">`;
+    let html = `<p class="muted small drag-hint">Arraste num horário livre para criar um bloco${matchMedia('(pointer: coarse)').matches ? ' (segure e arraste)' : ''}.</p>
+      <div class="dayblocks" data-from="${from}" data-h="${H}" style="height:${(to - from) * H}px">`;
     for (let h = from; h < to; h++) html += `<div class="hr" style="top:${(h - from) * H}px"><span>${pad(h)}:00</span></div>`;
     // lay out overlapping blocks in columns
     const cols = [];
@@ -115,13 +117,73 @@ Views.calendario = {
     return html;
   },
 
+  /* Drag on an empty part of the day grid to pick a time range, then open the editor with it.
+     Mouse: press and drag. Touch: hold ~0.35 s, then drag (a quick swipe still scrolls the page). */
+  bindDrag(el) {
+    const g = $('.dayblocks', el); if (!g) return;
+    const from = +g.dataset.from, H = +g.dataset.h, SNAP = 15, MAX = 24 * 60;
+    const fmt = m => m >= MAX ? '23:59' : `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+    const minAt = y => {
+      const m = from * 60 + (y - g.getBoundingClientRect().top) / H * 60;
+      return Math.max(from * 60, Math.min(MAX, Math.round(m / SNAP) * SNAP));
+    };
+    let st = null; // { id, a, c, moved, on, timer, x, y, ghost }
+    const range = () => {
+      let s = Math.min(st.a, st.c), e = Math.max(st.a, st.c);
+      if (e - s < SNAP) e = Math.min(MAX, s + (st.moved ? SNAP : 60));
+      if (s >= MAX - SNAP) s = MAX - SNAP;
+      return [s, e];
+    };
+    const paint = () => {
+      const [s, e] = range(), dur = e - s;
+      st.ghost.style.top = `${(s / 60 - from) * H}px`;
+      st.ghost.style.height = `${Math.max(14, dur / 60 * H - 2)}px`;
+      st.ghost.innerHTML = `<b>${fmt(s)}–${fmt(e)}</b><span>${dur >= 60 ? Math.floor(dur / 60) + ' h' + (dur % 60 ? ' ' + dur % 60 : '') : dur + ' min'}</span>`;
+    };
+    const begin = () => {
+      st.on = true;
+      st.ghost = document.createElement('div'); st.ghost.className = 'blk-sel'; g.appendChild(st.ghost);
+      g.classList.add('selecting'); paint(); Reminders.vibrate([12]);
+    };
+    const end = commit => {
+      if (!st) return;
+      clearTimeout(st.timer);
+      const was = st;
+      st = null; g.classList.remove('selecting');
+      if (!was.on) return;
+      if (commit) {
+        st = was; const [s, e] = range(); st = null;
+        this.edit(null, { date: this.sel, start: fmt(s), end: fmt(e) });
+      }
+      was.ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160 }).onfinish = () => was.ghost.remove();
+    };
+    g.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || e.target.closest('.blk, .now')) return;
+      const m = Math.floor(minAt(e.clientY - SNAP / 60 * H / 2) / SNAP) * SNAP;
+      st = { id: e.pointerId, a: m, c: m, moved: false, on: false, x: e.clientX, y: e.clientY, touch: e.pointerType !== 'mouse' };
+      if (st.touch) st.timer = setTimeout(() => st && begin(), 350);
+      else { e.preventDefault(); g.setPointerCapture(e.pointerId); begin(); }
+    });
+    g.addEventListener('pointermove', e => {
+      if (!st || e.pointerId !== st.id) return;
+      if (!st.on) { if (Math.hypot(e.clientX - st.x, e.clientY - st.y) > 8) end(false); return; }  // it was a scroll
+      const c = minAt(e.clientY);
+      if (c !== st.c) { st.c = c; st.moved = true; paint(); }
+    });
+    g.addEventListener('pointerup', e => { if (st && e.pointerId === st.id) end(true); });
+    g.addEventListener('pointercancel', () => end(false));
+    // Once a touch selection has started, keep the finger from scrolling the page
+    g.addEventListener('touchmove', e => { if (st && st.on) e.preventDefault(); }, { passive: false });
+    g.addEventListener('contextmenu', e => { if (st && st.on) e.preventDefault(); });
+  },
+
   /* Task / appointment editor */
   edit(ev, defs = {}) {
     const d = Store.data, s = d.settings, isNew = !ev;
     const now = new Date(), nextH = Math.min(23, now.getHours() + 1);
     ev = ev ? { ...ev } : {
       id: uid(), kind: defs.kind || 'tarefa', title: '', date: defs.date || todayISO(),
-      start: `${pad(nextH)}:00`, end: `${pad(Math.min(23, nextH + 1))}:00`, tag: defs.tag || 'rotina',
+      start: defs.start || `${pad(nextH)}:00`, end: defs.end || `${pad(Math.min(23, nextH + 1))}:00`, tag: defs.tag || 'rotina',
       done: false, remind: s.defaultRemind, reminders: s.defaultReminders.slice(), repeat: 'none', notes: ''
     };
     const sh = UI.sheet(`

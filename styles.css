@@ -475,15 +475,29 @@ button.chip:hover { background: var(--card-2); }
 .dayblocks .hr span { position: absolute; left: 0; top: -8px; width: 40px; text-align: right; background: var(--bg); }
 .dayblocks .blk { position: absolute; left: 6px; right: 4px; border-radius: var(--r-sm); padding: 4px 8px; font-size: 13px; overflow: hidden; cursor: pointer; border-left: 3px solid; }
 .dayblocks .blk b { display: block; font-weight: 500; }
+.dayblocks { touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: crosshair; }
+.dayblocks.selecting { cursor: ns-resize; }
+.dayblocks .blk-sel { position: absolute; left: 6px; right: 4px; z-index: 4; border-radius: var(--r-sm); padding: 4px 8px; font-size: 12px; pointer-events: none;
+  background: color-mix(in srgb, var(--ink) 10%, transparent); border: 1.5px dashed var(--ink); display: flex; gap: 8px; align-items: baseline; overflow: hidden;
+  transition: top .12s var(--ease), height .12s var(--ease); animation: fadein .14s var(--ease); }
+.dayblocks .blk-sel b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.dayblocks .blk-sel span { color: var(--muted); }
+.drag-hint { margin: 0 0 12px; }
 .dayblocks .now { position: absolute; left: 0; right: 0; height: 1.5px; background: var(--accent); z-index: 3; }
 .dayblocks .now::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 
 /* reminders chooser */
-.rem-box { background: var(--card); border-radius: var(--r); padding: 4px 16px 16px; margin-bottom: 16px; }
-.rem-box .setting { border-bottom: 0; }
-.rem-box .chips .chip { background: var(--surface); }
+.rem-box { background: var(--card); border-radius: var(--r); padding: 8px 12px 8px 16px; margin-bottom: 16px; }
+.rem-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; }
+.rem-t { display: flex; align-items: center; gap: 8px; font-weight: 500; font-size: 14px; }
+.rem-t svg { color: var(--muted); }
+.rem-chips { gap: 4px; padding: 8px 0 4px; }
+.rem-box .chips .chip { background: var(--surface); height: 30px; padding: 0 12px; font-size: 13px; }
 .rem-box .chips .chip.on { background: var(--ink); }
-.rem-box .input, .rem-box .btn { background: var(--surface); }
+.rem-box .chips .chip.ghost { background: transparent; color: var(--muted); gap: 4px; padding: 0 8px; }
+.rem-other { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 10px 0 4px; border-radius: 999px; background: var(--surface); font-size: 13px; color: var(--muted); }
+.rem-other input { width: 44px; height: 24px; border: 0; background: transparent; color: var(--ink); font: inherit; font-weight: 600; text-align: right; outline: none; }
+.rem-other.hidden, .rem-box .chip.hidden { display: none; }
 
 /* ============ Books ============ */
 .shelf { display: flex; gap: 16px; overflow-x: auto; padding: 4px 2px 16px; scrollbar-width: thin; }
@@ -820,3 +834,28 @@ button.chip:hover { background: var(--card-2); }
 @keyframes dp-nx { from { opacity: .2; transform: translateX(12px); } }
 @keyframes dp-pv { from { opacity: .2; transform: translateX(-12px); } }
 .dp-foot { display: flex; justify-content: space-between; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+
+/* ============ Morphing modal (beUI) ============ */
+.mm-bd { position: fixed; inset: 0; z-index: 90; background: rgba(10,10,10,.32); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: fadein .2s var(--ease); }
+.mm { position: fixed; left: 50%; bottom: calc(16px + var(--safe-b)); z-index: 91; width: min(400px, calc(100% - 24px)); transform: translateX(-50%);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 24px; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.28);
+  animation: mm-in .42s var(--spring); }
+@keyframes mm-in { from { opacity: 0; transform: translate(-50%, 16px) scale(.96); } }
+.mm-in { padding: 16px; }
+.mm-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.mm-head h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.mm-x { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); transition: background-color .14s var(--ease); }
+.mm-x:hover { background: var(--card); }
+.mm-text { margin: -4px 0 12px; font-size: 14px; color: var(--muted); line-height: 1.45; }
+.mm-rows { display: flex; flex-direction: column; gap: 8px; }
+.mm-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 16px; border-radius: 999px; font-size: 14px; font-weight: 500; text-align: left;
+  background: var(--card); color: var(--ink); transition: background-color .14s var(--ease), transform .3s var(--spring); }
+.mm-row:hover { background: var(--card-2); }
+.mm-row:active { transform: scale(.97); }
+.mm-row svg { color: var(--muted); flex: none; }
+.mm-row.primary { background: var(--ink); color: var(--on-ink); }
+.mm-row.primary svg { color: var(--on-ink); }
+.mm-row.danger, .mm-row.danger svg { color: var(--warn); }
+.mm-row.danger { background: color-mix(in srgb, var(--warn) 12%, transparent); }
+.mm-row.danger:hover { background: color-mix(in srgb, var(--warn) 18%, transparent); }
+@media (prefers-reduced-motion: reduce) { .mm, .mm-bd { animation: none; } }

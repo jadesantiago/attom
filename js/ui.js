@@ -78,15 +78,16 @@ const UI = {
   reminderBox(remind, list, hasTime = true) {
     const set = new Set(list || []);
     const custom = (list || []).filter(m => !REMINDER_OPTS.some(o => o[0] === m));
+    const lab = m => m >= 1440 && m % 1440 === 0 ? `${m / 1440} ${m === 1440 ? 'dia' : 'dias'}` : m >= 60 && m % 60 === 0 ? `${m / 60} h` : `${m} min`;
     return `<div class="rem-box" data-rem>
-      <div class="setting"><div><div class="t">Lembrar</div><div class="d">${hasTime ? 'Notificação com vibração antes do horário' : 'Defina um horário para poder lembrar'}</div></div>${UI.switchHTML('remind', remind && hasTime)}</div>
+      <div class="rem-top"><span class="rem-t">${icon('bell', 'sm')}Lembrar antes</span>${UI.switchHTML('remind', remind && hasTime)}</div>
       <div data-rem-opts class="${remind && hasTime ? '' : 'hidden'}">
-        <div class="lbl" style="margin-bottom:8px">Horários do lembrete (pode escolher vários)</div>
-        <div class="chips">${REMINDER_OPTS.map(([m, l]) =>
-          `<button type="button" class="chip ${set.has(m) ? 'on' : ''}" data-min="${m}">${l}${m ? ' antes' : ''}</button>`).join('')}
-          ${custom.map(m => `<button type="button" class="chip on" data-min="${m}">${m} min antes</button>`).join('')}
+        <div class="chips rem-chips">${REMINDER_OPTS.map(([m, l]) =>
+          `<button type="button" class="chip ${set.has(m) ? 'on' : ''}" data-min="${m}">${l}</button>`).join('')}
+          ${custom.map(m => `<button type="button" class="chip on" data-min="${m}">${lab(m)}</button>`).join('')}
+          <button type="button" class="chip ghost" data-rem-other>${icon('plus', 'sm')}Outro</button>
+          <label class="rem-other hidden"><input type="number" min="1" max="10080" inputmode="numeric" placeholder="0" data-rem-custom aria-label="Minutos antes"><span>min</span></label>
         </div>
-        <div class="input-row mt-s"><input class="input" type="number" min="1" max="10080" placeholder="Outro: minutos antes" data-rem-custom><button type="button" class="btn" data-rem-add>Adicionar</button></div>
       </div>
     </div>`;
   },
@@ -99,14 +100,20 @@ const UI = {
     };
     const bindChip = c => c.onclick = () => c.classList.toggle('on');
     $$('[data-min]', box).forEach(bindChip);
-    $('[data-rem-add]', box).onclick = () => {
-      const inp = $('[data-rem-custom]', box); const v = parseInt(inp.value, 10);
+    const other = $('[data-rem-other]', box), wrap = $('.rem-other', box), inp = $('[data-rem-custom]', box);
+    const lab = m => m >= 1440 && m % 1440 === 0 ? `${m / 1440} ${m === 1440 ? 'dia' : 'dias'}` : m >= 60 && m % 60 === 0 ? `${m / 60} h` : `${m} min`;
+    const commit = () => {
+      const v = parseInt(inp.value, 10);
+      wrap.classList.add('hidden'); other.classList.remove('hidden'); inp.value = '';
       if (!v || v < 1) return;
-      if ($(`[data-min="${v}"]`, box)) { $(`[data-min="${v}"]`, box).classList.add('on'); inp.value = ''; return; }
+      const has = $(`[data-min="${v}"]`, box);
+      if (has) { has.classList.add('on'); return; }
       const b = document.createElement('button'); b.type = 'button'; b.className = 'chip on'; b.dataset.min = v;
-      b.textContent = `${v} min antes`; bindChip(b);
-      $('.chips', box).appendChild(b); inp.value = '';
+      b.textContent = lab(v); bindChip(b); other.before(b);
     };
+    other.onclick = () => { other.classList.add('hidden'); wrap.classList.remove('hidden'); inp.focus(); };
+    inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } if (e.key === 'Escape') { e.stopPropagation(); inp.value = ''; commit(); } };
+    inp.onblur = commit;
   },
   readReminderBox(root) {
     const box = $('[data-rem]', root); if (!box) return { remind: false, reminders: [] };
@@ -709,4 +716,73 @@ const Fluid = {
       else if (e.key === 'End') { e.preventDefault(); set(max, true); }
     });
   }
+};
+
+/* ============ Morphing modal (beUI): a floating panel whose height morphs between views ============
+   MModal.open({ views: { id: { title, rows: [{ label, icon, danger, onSelect }] , text } }, start })
+   A row's onSelect gets the modal api; return a view id from it to morph there, or call api.close(). */
+const MModal = {
+  cur: null,
+  open({ views, start, onClose }) {
+    this.close(true);
+    const bd = document.createElement('div'); bd.className = 'mm-bd';
+    const pn = document.createElement('div'); pn.className = 'mm';
+    pn.setAttribute('role', 'dialog'); pn.setAttribute('aria-modal', 'true');
+    const inner = document.createElement('div'); inner.className = 'mm-in'; pn.appendChild(inner);
+    document.body.append(bd, pn);
+    const prevFocus = document.activeElement;
+    const spring = getComputedStyle(document.documentElement).getPropertyValue('--spring').trim() || 'ease-out';
+    const api = {
+      el: pn,
+      go: id => draw(id, true),
+      close: instant => close(instant)
+    };
+    const draw = (id, morph) => {
+      const v = views[id]; if (!v) return;
+      const h0 = pn.getBoundingClientRect().height;
+      inner.innerHTML = `<div class="mm-head"><h2 id="mm-t">${esc(v.title)}</h2><button class="mm-x" data-mm-x aria-label="Fechar">${icon('x', 'sm')}</button></div>
+        ${v.text ? `<p class="mm-text">${esc(v.text)}</p>` : ''}
+        <div class="mm-rows">${v.rows.map((r, i) => `<button class="mm-row ${r.danger ? 'danger' : ''} ${r.primary ? 'primary' : ''}" data-i="${i}">${r.icon ? icon(r.icon, 'sm') : ''}<span>${esc(r.label)}</span></button>`).join('')}</div>`;
+      pn.setAttribute('aria-labelledby', 'mm-t');
+      $('[data-mm-x]', inner).onclick = () => close();
+      $$('.mm-row', inner).forEach(b => b.onclick = () => {
+        const next = v.rows[+b.dataset.i].onSelect(api);
+        if (typeof next === 'string') draw(next, true);
+      });
+      if (morph) {
+        const h1 = pn.getBoundingClientRect().height;
+        pn.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: 480, easing: spring });
+        inner.animate([{ opacity: 0, filter: 'blur(4px)', transform: 'scale(.98)' }, { opacity: 1, filter: 'blur(0)', transform: 'none' }], { duration: 260, easing: 'ease-out' });
+      }
+      const f = $('.mm-row', inner); f && f.focus({ preventScroll: true });
+    };
+    const onKey = e => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+      if (e.key === 'Tab') {  // keep focus inside
+        const f = $$('button', pn), a = f[0], z = f[f.length - 1];
+        if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); }
+        else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+      }
+    };
+    const close = (instant) => {
+      if (this.cur !== api) return;
+      this.cur = null;
+      document.removeEventListener('keydown', onKey, true);
+      const done = () => { bd.remove(); pn.remove(); };
+      if (instant) done();
+      else {
+        bd.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: 'forwards' });
+        pn.animate([{ opacity: 1, transform: 'translate(-50%, 0) scale(1)' }, { opacity: 0, transform: 'translate(-50%, 12px) scale(.96)' }], { duration: 200, easing: 'ease-in', fill: 'forwards' }).onfinish = done;
+      }
+      prevFocus && prevFocus.focus && prevFocus.focus({ preventScroll: true });
+      onClose && onClose();
+    };
+    api._close = close;
+    bd.onclick = () => close();
+    document.addEventListener('keydown', onKey, true);
+    this.cur = api;
+    draw(start, false);
+    return api;
+  },
+  close(instant) { if (this.cur) this.cur._close(instant); }
 };
