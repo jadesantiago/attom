@@ -12,12 +12,15 @@
  */
 import { Client } from '@upstash/qstash';
 
+// The Upstash integration may add a custom prefix (MYAPP_QSTASH_TOKEN): accept either form
+const env = name => process.env[name] || Object.entries(process.env).find(([k]) => k.endsWith('_' + name))?.[1];
+
 const PUSH_HOSTS = /(^|\.)(fcm\.googleapis\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)$/;
 const MAX_ITEMS = 80;
 const HORIZON = 8 * 86400000; // nothing further than 8 days out
 
-const configured = () => !!(process.env.QSTASH_TOKEN && process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY);
-const qstash = () => new Client({ token: process.env.QSTASH_TOKEN, baseUrl: process.env.QSTASH_URL || undefined });
+const configured = () => !!(env('QSTASH_TOKEN') && process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY);
+const qstash = () => new Client({ token: env('QSTASH_TOKEN'), baseUrl: env('QSTASH_URL') || undefined });
 
 function validSub(sub) {
   try {
