@@ -33,13 +33,13 @@ const UI = {
     UI.glide(sh);
     document.body.style.overflow = 'hidden';
     const close = () => {
-      Morph.close(true); DatePick.close(true);
+      Morph.close(true); DatePick.close(true); TimePick.close(true);
       bd.remove(); sh.remove();
       if (!root.children.length) document.body.style.overflow = '';
       opts.onClose && opts.onClose();
       document.removeEventListener('keydown', onKey);
     };
-    const onKey = e => { if (e.key === 'Escape' && root.lastElementChild === sh && !Morph.el && !DatePick.el) close(); };
+    const onKey = e => { if (e.key === 'Escape' && root.lastElementChild === sh && !Morph.el && !DatePick.el && !TimePick.el) close(); };
     document.addEventListener('keydown', onKey);
     if (!opts.sticky) bd.onclick = close;
     UI.dragToClose(sh, bd, close);
@@ -55,7 +55,7 @@ const UI = {
     const phone = () => !matchMedia('(min-width: 700px)').matches && !sh.classList.contains('full');
     let y0 = 0, x0 = 0, t0 = 0, dy = 0, state = null;
     sh.addEventListener('touchstart', e => {
-      if (!phone() || e.touches.length !== 1 || Morph.el || DatePick.el) { state = 'no'; return; }
+      if (!phone() || e.touches.length !== 1 || Morph.el || DatePick.el || TimePick.el) { state = 'no'; return; }
       if (e.target.closest('input[type=range], .dayblocks, .sw, textarea')) { state = 'no'; return; }
       y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; t0 = performance.now(); dy = 0;
       state = sh.scrollTop <= 0 ? null : 'no';
@@ -258,6 +258,7 @@ const UI = {
   enhance(root) {
     $$('select.select', root).forEach(s => Morph.attach(s));
     $$('input[type=date]', root).forEach(i => DatePick.attach(i));
+    $$('input[type=time]', root).forEach(i => TimePick.attach(i));
   },
 
   chipVal(root, name) { const c = $(`[data-chips="${name}"] .chip.on`, root); return c ? c.dataset.val : null; },
@@ -932,3 +933,130 @@ const Swipe = {
   }
 };
 document.addEventListener('pointerdown', e => { if (Swipe.open && !Swipe.open.contains(e.target)) Swipe.closeOpen(); }, true);
+
+/* Time wheel (beUI Wheel Picker): every input[type=time] becomes a button that opens two wheels,
+   hours 00–23 and minutes 00–59. The rows tilt away like a drum; the middle band is the value.
+   Scroll, drag, mouse wheel, tap a row or use the arrow keys. The value is written when a wheel
+   settles, so change handlers keep working on the (now hidden) input. */
+const TimePick = {
+  el: null, inp: null, H: 36,
+  attach(inp) {
+    if (inp._tpBtn) return;
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'dselect tsel';
+    btn.setAttribute('aria-haspopup', 'dialog'); btn.setAttribute('aria-expanded', 'false');
+    btn.innerHTML = `${icon('clock', 'sm')}<span class="dv"></span>${icon('down', 'sm')}`;
+    if (inp.style.width) btn.style.width = inp.style.width;
+    const lab = inp.closest('.field') && $(':scope > label', inp.closest('.field'));
+    const name = lab ? lab.textContent.trim() : 'Horário';
+    inp.after(btn); inp.type = 'hidden';
+    const sync = () => {
+      $('.dv', btn).textContent = inp.value || '--:--';
+      btn.classList.toggle('empty', !inp.value);
+      btn.setAttribute('aria-label', `${name}: ${inp.value || 'sem horário'}`);
+    };
+    inp._tpBtn = btn; inp._sync = sync; sync();
+    btn.addEventListener('click', () => this.inp === inp ? this.close() : this.open(inp));
+    btn.addEventListener('keydown', e => { if (e.key === 'ArrowDown') { e.preventDefault(); this.open(inp); } });
+  },
+  open(inp) {
+    this.close(true); DatePick.close(true); Morph.close(true);
+    const btn = inp._tpBtn;
+    let v = inp.value;
+    if (!v) { const d = new Date(Date.now() + 15 * 60000); v = `${pad(d.getHours())}:${pad(Math.floor(d.getMinutes() / 5) * 5)}`; }
+    const [h, m] = v.split(':').map(Number);
+    this.inp = inp;
+    const p = document.createElement('div');
+    p.className = 'tp'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Escolher horário');
+    const col = (n, cur, lbl) => `<div class="tw" tabindex="0" role="listbox" aria-label="${lbl}" data-n="${n}">
+      <div class="tw-pad"></div>${[...Array(n)].map((_, i) => `<div class="tw-i" role="option" data-v="${i}" aria-selected="${i === cur}">${pad(i)}</div>`).join('')}<div class="tw-pad"></div></div>`;
+    p.innerHTML = `<div class="tp-wheels"><div class="tp-band" aria-hidden="true"></div>${col(24, h, 'Horas')}<span class="tp-colon" aria-hidden="true">:</span>${col(60, m, 'Minutos')}</div>
+      <div class="dp-foot">${inp.required ? '<span></span>' : '<button type="button" class="btn sm ghost" data-clear>Limpar</button>'}<button type="button" class="btn sm primary" data-done>Pronto</button></div>`;
+    document.body.appendChild(p); this.el = p;
+    const [wh, wm] = $$('.tw', p);
+    this.wheel(wh, h); this.wheel(wm, m);
+
+    const r = btn.getBoundingClientRect(), w = p.offsetWidth, ph = p.offsetHeight;
+    const below = innerHeight - r.bottom - 8, up = ph + 6 > below && r.top - 8 > below;
+    const left = Math.max(8, Math.min(r.left, innerWidth - w - 8));
+    p.style.left = left + 'px';
+    p.style.top = (up ? Math.max(8, r.top - ph - 6) : Math.max(8, Math.min(r.bottom + 6, innerHeight - ph - 8))) + 'px';
+    p.style.transformOrigin = `${Math.min(w, Math.max(0, r.left + 24 - left))}px ${up ? '100%' : '0'}`;
+    btn.classList.add('open'); btn.setAttribute('aria-expanded', 'true');
+    wh.focus({ preventScroll: true });
+
+    p.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (b && 'done' in b.dataset) { this.commit(); return this.close(); }
+      if (b && 'clear' in b.dataset) { this.set(''); return this.close(); }
+      const it = e.target.closest('.tw-i');
+      if (it) it.parentElement.scrollTo({ top: +it.dataset.v * this.H, behavior: 'smooth' });
+    });
+    p.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return this.close(); }
+      if (e.key === 'Enter') { e.preventDefault(); this.commit(); return this.close(); }
+      const tw = e.target.closest('.tw'); if (!tw) return;
+      const step = { ArrowUp: -1, ArrowDown: 1, PageUp: -5, PageDown: 5 }[e.key];
+      if (step) { e.preventDefault(); tw.scrollTo({ top: (this.idx(tw) + step) * this.H, behavior: 'smooth' }); }
+      if (e.key === 'ArrowRight' && tw === wh) { e.preventDefault(); wm.focus(); }
+      if (e.key === 'ArrowLeft' && tw === wm) { e.preventDefault(); wh.focus(); }
+    });
+    setTimeout(() => {
+      if (this.el !== p) return;
+      this._out = e => { if (!p.contains(e.target) && !btn.contains(e.target)) { this.commit(); this.close(); } };
+      this._scroll = e => { if (!(e.target instanceof Node) || !p.contains(e.target)) this.close(true); };
+      this._resize = () => this.close(true);
+      document.addEventListener('pointerdown', this._out, true);
+      addEventListener('scroll', this._scroll, true);
+      addEventListener('resize', this._resize);
+    }, 0);
+  },
+  idx(tw) { return Math.max(0, Math.min(+tw.dataset.n - 1, Math.round(tw.scrollTop / this.H))); },
+  wheel(tw, cur) {
+    const items = $$('.tw-i', tw), H = this.H;
+    tw.scrollTop = cur * H;
+    let raf = 0, settle = 0, last = cur;
+    const paint = () => {
+      raf = 0;
+      const c = tw.scrollTop / H;
+      items.forEach((it, i) => {
+        const d = Math.max(-3, Math.min(3, i - c)), a = Math.abs(d);
+        it.style.transform = `rotateX(${-d * 22}deg) scale(${1 - a * 0.06})`;
+        it.style.opacity = String(Math.max(0.12, 1 - a * 0.3));
+      });
+      const i = this.idx(tw);
+      if (i !== last) {
+        if (items[last]) items[last].setAttribute('aria-selected', 'false');
+        items[i].setAttribute('aria-selected', 'true'); last = i;
+        if (navigator.vibrate && matchMedia('(pointer: coarse)').matches) navigator.vibrate(4);   // a light tick per row
+      }
+    };
+    paint();
+    tw.addEventListener('scroll', () => {
+      if (!raf) raf = requestAnimationFrame(paint);
+      clearTimeout(settle); settle = setTimeout(() => { if (this.el && this.el.contains(tw)) this.commit(); }, 160);
+    }, { passive: true });
+  },
+  value() {
+    if (!this.el) return '';
+    const [wh, wm] = $$('.tw', this.el);
+    return `${pad(this.idx(wh))}:${pad(this.idx(wm))}`;
+  },
+  commit() { if (this.el) this.set(this.value()); },
+  set(v) {
+    const inp = this.inp; if (!inp || inp.value === v) return;
+    inp.value = v; inp._sync();
+    inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true }));
+  },
+  close(now = false) {
+    const p = this.el; if (!p) return;
+    const btn = this.inp._tpBtn;
+    this.el = this.inp = null;
+    document.removeEventListener('pointerdown', this._out, true);
+    removeEventListener('scroll', this._scroll, true); removeEventListener('resize', this._resize);
+    btn.classList.remove('open'); btn.setAttribute('aria-expanded', 'false');
+    if (p.contains(document.activeElement) && btn.isConnected) btn.focus({ preventScroll: true });
+    if (now || matchMedia('(prefers-reduced-motion: reduce)').matches) return p.remove();
+    p.classList.add('out'); setTimeout(() => p.remove(), 140);
+  }
+};

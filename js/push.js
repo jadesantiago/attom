@@ -83,6 +83,43 @@ const Push = {
     return { iv: b64(iv), ct: b64(ct) };
   },
 
+  /* "Testar com o app fechado": one push 20 s from now, sent the same way as a real reminder */
+  async test() {
+    const cfg = await this.config();
+    if (!cfg.configured || !cfg.publicKey) throw new Error('servidor sem push');
+    const sub = (await this.subscription(cfg.publicKey)).toJSON();
+    const s = Store.data.settings, at = Date.now() + 20000, key = 'test:' + at;
+    const sealed = await this.seal({ t: 'Teste do Attom', b: 'Chegou com o app fechado. Os lembretes vão funcionar assim.', u: './index.html#/ajustes', g: 'attom-test', v: s.vibrate ? s.vibratePattern : [200, 100, 200] });
+    const r = await this.api({ action: 'schedule', sub, items: [{ key, at, ...sealed }] });
+    const id = r.ids && r.ids[key];
+    if (!id) throw new Error('não agendou');
+    localStorage.setItem('attom:pushtest', JSON.stringify({ id, at }));
+    return at;
+  },
+
+  /* What happened to the last test, read back from the scheduler's log */
+  async testResult() {
+    let t; try { t = JSON.parse(localStorage.getItem('attom:pushtest')); } catch (e) {}
+    if (!t || !t.id) return null;
+    try {
+      const r = await fetch('api/push?status=' + encodeURIComponent(t.id), { cache: 'no-store' });
+      if (!r.ok) return null;
+      const j = await r.json();
+      const last = (j.logs || []).find(l => l.state === 'DELIVERED' || l.state === 'FAILED' || l.state === 'ERROR') || (j.logs || [])[0];
+      let body = null;
+      if (last && last.body) { try { body = JSON.parse(last.body); } catch (e) { try { body = JSON.parse(atob(last.body)); } catch (x) {} } }
+      return { at: t.at, pending: !!j.pending && !last, state: last && last.state, gone: !!(body && body.gone), error: last && last.error };
+    } catch (e) { return null; }
+  },
+
+  /* The push service said this device's subscription no longer exists: make a new one */
+  async resubscribe() {
+    const reg = await navigator.serviceWorker.ready, old = await reg.pushManager.getSubscription();
+    if (old) await old.unsubscribe().catch(() => {});
+    this.state.endpoint = null; this.state.sched = {}; this.active = false; this.save();
+    await this.sync(true);
+  },
+
   async cancelAll() {
     const ids = Object.values(this.state.sched).map(v => v.id);
     this.state.sched = {}; this.active = false; this.save();

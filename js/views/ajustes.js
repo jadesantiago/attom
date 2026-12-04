@@ -20,6 +20,29 @@ Views.ajustes = {
     say(Push.active ? `Ativo · ${n} ${n === 1 ? 'lembrete agendado' : 'lembretes agendados'} para as próximas 48 h` : 'Não consegui agendar agora. Tente de novo mais tarde.');
   },
 
+  async pushTest(el) {
+    const btn = $('#a-ptest', el), txt = $('#a-ptest-t', el); if (!btn) return;
+    const say = t => { if (txt.isConnected) txt.textContent = t; };
+    btn.onclick = async () => {
+      btn.disabled = true; say('Agendando…');
+      try {
+        await Push.test();
+        say('Agendado. Feche o app agora (deslize para fora dos recentes) e bloqueie a tela. Chega em cerca de 20 s.');
+        UI.toast('Teste agendado. Feche o app agora');
+      } catch (e) { say('Não consegui agendar: ' + e.message); }
+      btn.disabled = false;
+    };
+    const r = await Push.testResult();
+    if (!r) return;
+    const when = new Date(r.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    if (r.gone) {
+      say(`Último teste (${when}): a inscrição deste aparelho tinha expirado. Refiz a inscrição; envie outro teste.`);
+      Push.resubscribe();
+    } else if (r.state === 'DELIVERED') say(`Último teste (${when}): o servidor entregou ao serviço de push. Se não apareceu, o bloqueio está no aparelho (veja a nota abaixo).`);
+    else if (r.state === 'FAILED' || r.state === 'ERROR') say(`Último teste (${when}) falhou no servidor${r.error ? ': ' + r.error : ''}.`);
+    else if (r.pending) say(`Teste agendado para ${when}.`);
+  },
+
   title: 'Ajustes',
 
   render(el) {
@@ -42,6 +65,7 @@ Views.ajustes = {
         row('Lembretes', 'Liga ou desliga todos os lembretes do app', UI.switchHTML('notif', s.notif)) +
         row('Permissão do navegador', permTxt, perm === 'granted' ? `<button class="btn sm" id="a-test">${icon('bell', 'sm')} Testar</button>` : perm === 'default' ? `<button class="btn sm primary" id="a-perm">Permitir</button>` : '') +
         row('Com o app fechado', '<span id="a-push">Verificando…</span>', '') +
+        (perm === 'granted' ? row('Testar com o app fechado', '<span id="a-ptest-t">Envia um aviso em 20 s. Feche o app logo depois de tocar.</span>', `<button class="btn sm" id="a-ptest">${icon('bell', 'sm')} Enviar teste</button>`) : '') +
         row('Vibrar', navigator.vibrate ? 'Vibra o celular quando a notificação aparece' : 'Este aparelho/navegador não permite vibração', UI.switchHTML('vibrate', s.vibrate)) +
         row('Padrão de vibração', '', `<div class="flex"><select class="select" id="a-vib" style="width:auto">${Object.keys(VIBES).map(k => `<option value="${k}" ${vibName === k ? 'selected' : ''}>${{ curta: 'Curta', padrao: 'Padrão', longa: 'Longa', insistente: 'Insistente' }[k]}</option>`).join('')}</select><button class="icon-btn sm" id="a-vibtest" aria-label="Testar vibração">${icon('vibrate', 'sm')}</button></div>`) +
         row('Lembrar novas tarefas por padrão', 'Você ainda pode mudar em cada tarefa', UI.switchHTML('defaultRemind', s.defaultRemind)) +
@@ -72,11 +96,12 @@ Views.ajustes = {
       ${sec('Conta',
         row('Sair', 'Pede usuário e senha de novo ao abrir. Seus dados continuam neste aparelho.', `<button class="btn sm" id="a-logout">${icon('logout', 'sm')} Sair</button>`))}
 
-      <p class="muted small" style="margin-top:20px;line-height:1.6">Sobre os lembretes: com o app fechado eles chegam como notificação push, inclusive com a tela bloqueada. Para aparecerem na tela de bloqueio, deixe as notificações do Attom (ou do navegador) liberadas para a tela de bloqueio nas configurações do celular. Modo economia de bateria pode atrasar alguns minutos. No iPhone, as notificações exigem o app instalado na Tela de Início (iOS 16.4+), e o iOS não permite vibração personalizada.</p>
+      <p class="muted small" style="margin-top:20px;line-height:1.6">Sobre os lembretes: com o app fechado eles chegam como notificação push, inclusive com a tela bloqueada. Para aparecerem na tela de bloqueio, deixe as notificações do Attom (ou do navegador) liberadas para a tela de bloqueio nas configurações do celular. Modo economia de bateria pode atrasar alguns minutos; no Android, deixe o Chrome (ou o Attom) sem restrição de bateria. No computador, o push só chega se o navegador continuar rodando em segundo plano: no Chrome, ative em Configurações › Sistema › "Continuar executando apps em segundo plano quando o Google Chrome for fechado" (no Edge, a opção equivalente em Sistema e desempenho). No iPhone, as notificações exigem o app instalado na Tela de Início (iOS 16.4+), e o iOS não permite vibração personalizada.</p>
       </div>`;
 
     const save = () => { Store.save(); };
     this.pushStatus(el);
+    this.pushTest(el);
     $('#a-logout', el).onclick = () => Auth.logout();
     $$('#a-theme button', el).forEach(b => b.onclick = () => { s.theme = b.dataset.t; save(); App.applyTheme(); App.render(); });
     const ins = $('#a-install', el); if (ins) ins.onclick = () => App.install();

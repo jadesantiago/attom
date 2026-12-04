@@ -43,7 +43,7 @@ export default async function handler(req, res) {
         q.logs({ messageIds: [status] }).catch(() => ({ logs: [] })),
         q.messages.get(status).catch(() => null)
       ]);
-      const logs = (a.logs || []).map(l => ({ state: l.state, time: l.time, error: l.error }));
+      const logs = (a.logs || []).map(l => ({ state: l.state, time: l.time, error: l.error, status: l.responseStatus, body: l.responseBody }));
       return res.status(200).json({ pending: m ? { notBefore: m.notBefore } : null, logs });
     } catch (e) { return res.status(502).json({ error: 'qstash' }); }
   }

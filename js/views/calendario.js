@@ -204,6 +204,16 @@ Views.calendario = {
       <div class="sheet-foot">${!isNew ? `<button class="btn danger" data-del>${icon('trash', 'sm')}</button>` : ''}<button class="btn primary" data-save>Salvar</button></div>`);
     const el = sh.el;
     UI.bindChips(el, 'tag'); UI.bindReminderBox(el);
+    // Moving the start carries the end along, keeping the block's length
+    const st = $('[name=start]', el), en = $('[name=end]', el);
+    let prevStart = st.value;
+    st.addEventListener('change', () => {
+      if (st.value && prevStart && en.value) {
+        const e = Math.min(23 * 60 + 59, toMin(en.value) + toMin(st.value) - toMin(prevStart));
+        if (e > toMin(st.value)) { en.value = `${pad(Math.floor(e / 60))}:${pad(e % 60)}`; en._sync && en._sync(); }
+      }
+      prevStart = st.value;
+    });
     $$('[data-kind] button', el).forEach(b => b.onclick = () => { $$('[data-kind] button', el).forEach(x => x.classList.toggle('on', x === b)); });
     $('[data-save]', el).onclick = () => {
       const f = UI.form(el);

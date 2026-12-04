@@ -39,13 +39,15 @@ export default async function handler(req, res) {
 
   webpush.setVapidDetails(process.env.VAPID_SUBJECT || `https://${host}`, pub, priv);
   try {
-    await webpush.sendNotification(msg.sub, JSON.stringify({ iv: msg.iv, ct: msg.ct, key: msg.key, at: msg.at }), {
+    const pushHost = (() => { try { return new URL(msg.sub.endpoint).hostname; } catch (x) { return '?'; } })();
+    const r = await webpush.sendNotification(msg.sub, JSON.stringify({ iv: msg.iv, ct: msg.ct, key: msg.key, at: msg.at }), {
       TTL: 30 * 60, urgency: 'high', topic: undefined
     });
-    return res.status(200).json({ ok: true });
+    console.log('push sent', pushHost, r && r.statusCode, String(msg.key || '').split(':')[0]);
+    return res.status(200).json({ ok: true, status: r && r.statusCode });
   } catch (e) {
     // 404/410: the device unsubscribed or reinstalled; retrying will never work
-    if (e && (e.statusCode === 404 || e.statusCode === 410)) return res.status(200).json({ gone: true });
+    if (e && (e.statusCode === 404 || e.statusCode === 410)) { console.log('push gone', e.statusCode); return res.status(200).json({ gone: true }); }
     console.error('push', e && e.statusCode, e && e.body);
     return res.status(502).json({ error: 'push-failed' });
   }

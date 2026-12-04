@@ -1,5 +1,5 @@
 /* Attom service worker: offline cache + notification clicks */
-const CACHE = 'attom-v22';
+const CACHE = 'attom-v23';
 const GIFS = 'attom-gifs'; // exercise demonstrations, kept across app updates so they work offline at the gym
 const SHELL = [
   './', './index.html', './styles.css', './manifest.webmanifest',
@@ -83,7 +83,7 @@ self.addEventListener('push', e => {
     } catch (err) { /* key gone (app data cleared): show the generic text */ }
     // The app is open and on screen: it shows this reminder itself
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    if (wins.some(c => c.visibilityState === 'visible' && c.focused)) return;
+    if (!String(p.key || '').startsWith('test:') && wins.some(c => c.visibilityState === 'visible' && c.focused)) return;
     await self.registration.showNotification(n.t, {
       body: n.b, tag: n.g, renotify: true,
       icon: 'icons/icon-192.png', badge: 'icons/favicon-64.png',

@@ -94,7 +94,7 @@ const App = {
     UI.enhance(page);
     UI.glide(page);
     this.refreshChrome();
-    Ctx.close(true); Morph.close(true); DatePick.close(true);
+    Ctx.close(true); Morph.close(true); DatePick.close(true); TimePick.close(true);
     if (nav && !same) { window.scrollTo(0, 0); Reveal.run(page); }
     else { window.scrollTo(0, y); Reveal.stop(); }
     document.title = route === 'hoje' ? 'Attom' : `${Views[route].title} · Attom`;
