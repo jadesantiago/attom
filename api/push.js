@@ -1,0 +1,75 @@
+/*
+ * Attom push scheduling. Notifications have to reach the phone while the app is closed, and a
+ * browser cannot wake itself at a set time, so each reminder is handed to Upstash QStash with a
+ * "not before" time. At that minute QStash calls /api/push-send, which sends the Web Push.
+ *
+ * The server never sees what a reminder says: the client encrypts title/body with a key that
+ * lives only on the device (IndexedDB, shared with the service worker) and sends { iv, ct }.
+ *
+ *   GET                       -> { configured, publicKey }
+ *   POST { action: 'schedule', sub, items: [{ key, at, iv, ct }] } -> { ids: { key: messageId } }
+ *   POST { action: 'cancel', ids: [messageId] }                    -> { ok }
+ */
+import { Client } from '@upstash/qstash';
+
+const PUSH_HOSTS = /(^|\.)(fcm\.googleapis\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)$/;
+const MAX_ITEMS = 80;
+const HORIZON = 8 * 86400000; // nothing further than 8 days out
+
+const configured = () => !!(process.env.QSTASH_TOKEN && process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY);
+const qstash = () => new Client({ token: process.env.QSTASH_TOKEN, baseUrl: process.env.QSTASH_URL || undefined });
+
+function validSub(sub) {
+  try {
+    const u = new URL(sub.endpoint);
+    return u.protocol === 'https:' && PUSH_HOSTS.test(u.hostname)
+      && typeof sub.keys?.p256dh === 'string' && typeof sub.keys?.auth === 'string';
+  } catch (e) { return false; }
+}
+
+export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  if (req.method === 'GET') return res.status(200).json({ configured: configured(), publicKey: process.env.VAPID_PUBLIC_KEY || null });
+  if (req.method !== 'POST') { res.setHeader('Allow', 'GET, POST'); return res.status(405).json({ error: 'method' }); }
+  if (!configured()) return res.status(503).json({ error: 'not-configured' });
+
+  const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+  const q = qstash();
+
+  try {
+    if (body.action === 'cancel') {
+      const ids = (Array.isArray(body.ids) ? body.ids : []).filter(x => typeof x === 'string').slice(0, MAX_ITEMS);
+      await Promise.all(ids.map(id => q.messages.delete(id).catch(() => {}))); // already sent or gone: fine
+      return res.status(200).json({ ok: true });
+    }
+
+    if (body.action === 'schedule') {
+      const sub = body.sub;
+      if (!sub || !validSub(sub)) return res.status(400).json({ error: 'bad-sub' });
+      const now = Date.now();
+      const items = (Array.isArray(body.items) ? body.items : []).slice(0, MAX_ITEMS).filter(it =>
+        it && typeof it.key === 'string' && it.key.length < 120 && Number.isFinite(it.at)
+        && it.at < now + HORIZON && typeof it.iv === 'string' && it.iv.length < 40
+        && typeof it.ct === 'string' && it.ct.length < 4000);
+      const host = req.headers['x-forwarded-host'] || req.headers.host;
+      const url = `https://${host}/api/push-send`;
+      const ids = {};
+      await Promise.all(items.map(async it => {
+        try {
+          const r = await q.publishJSON({
+            url, retries: 2,
+            notBefore: Math.max(Math.floor(now / 1000), Math.floor(it.at / 1000)),
+            body: { sub: { endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } }, iv: it.iv, ct: it.ct, key: it.key, at: it.at }
+          });
+          ids[it.key] = r.messageId;
+        } catch (e) { console.error('publish', e && e.message); }
+      }));
+      return res.status(200).json({ ids });
+    }
+
+    return res.status(400).json({ error: 'bad-action' });
+  } catch (e) {
+    console.error(e);
+    return res.status(500).json({ error: 'server' });
+  }
+}

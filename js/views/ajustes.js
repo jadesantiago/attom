@@ -7,6 +7,19 @@ const VIBES = {
 };
 
 Views.ajustes = {
+  async pushStatus(el) {
+    const out = $('#a-push', el); if (!out) return;
+    const say = t => { if (out.isConnected) out.textContent = t; };
+    if (!Push.supported()) return say('Este navegador não recebe push. No iPhone, instale o app na Tela de Início.');
+    if (!Store.data.settings.notif) return say('Desligado junto com os lembretes');
+    if (Notification.permission !== 'granted') return say('Permita as notificações acima para ativar');
+    const cfg = await Push.config();
+    if (!cfg.configured) return say('Falta ativar o agendador no servidor (Upstash QStash)');
+    await Push.sync(true);
+    const n = Object.values(Push.state.sched).filter(v => v.at > Date.now()).length;
+    say(Push.active ? `Ativo · ${n} ${n === 1 ? 'lembrete agendado' : 'lembretes agendados'} para as próximas 48 h` : 'Não consegui agendar agora. Tente de novo mais tarde.');
+  },
+
   title: 'Ajustes',
 
   render(el) {
@@ -28,6 +41,7 @@ Views.ajustes = {
       ${sec('Notificações e lembretes',
         row('Lembretes', 'Liga ou desliga todos os lembretes do app', UI.switchHTML('notif', s.notif)) +
         row('Permissão do navegador', permTxt, perm === 'granted' ? `<button class="btn sm" id="a-test">${icon('bell', 'sm')} Testar</button>` : perm === 'default' ? `<button class="btn sm primary" id="a-perm">Permitir</button>` : '') +
+        row('Com o app fechado', '<span id="a-push">Verificando…</span>', '') +
         row('Vibrar', navigator.vibrate ? 'Vibra o celular quando a notificação aparece' : 'Este aparelho/navegador não permite vibração', UI.switchHTML('vibrate', s.vibrate)) +
         row('Padrão de vibração', '', `<div class="flex"><select class="select" id="a-vib" style="width:auto">${Object.keys(VIBES).map(k => `<option value="${k}" ${vibName === k ? 'selected' : ''}>${{ curta: 'Curta', padrao: 'Padrão', longa: 'Longa', insistente: 'Insistente' }[k]}</option>`).join('')}</select><button class="icon-btn sm" id="a-vibtest" aria-label="Testar vibração">${icon('vibrate', 'sm')}</button></div>`) +
         row('Lembrar novas tarefas por padrão', 'Você ainda pode mudar em cada tarefa', UI.switchHTML('defaultRemind', s.defaultRemind)) +
@@ -55,10 +69,11 @@ Views.ajustes = {
         row('Backup', Sync.enabled() ? 'Cópia extra em arquivo, além da nuvem.' : 'Sem a nuvem, os dados ficam só neste aparelho. Exporte para guardar uma cópia.', `<div class="flex"><button class="btn sm" id="a-exp">${icon('download', 'sm')} Exportar</button><button class="btn sm" id="a-imp">${icon('upload', 'sm')} Importar</button></div>`) +
         row('Apagar tudo', 'Volta ao estado inicial', `<button class="btn sm danger" id="a-reset">Apagar</button>`))}
 
-      <p class="muted small" style="margin-top:20px;line-height:1.6">Sobre os lembretes: o navegador entrega as notificações enquanto o Attom está aberto ou em segundo plano. Com o app totalmente fechado, alguns celulares podem atrasar ou segurar os avisos. No iPhone, as notificações exigem o app instalado na Tela de Início (iOS 16.4+), e o iOS não permite vibração personalizada.</p>
+      <p class="muted small" style="margin-top:20px;line-height:1.6">Sobre os lembretes: com o app fechado eles chegam como notificação push, inclusive com a tela bloqueada. Para aparecerem na tela de bloqueio, deixe as notificações do Attom (ou do navegador) liberadas para a tela de bloqueio nas configurações do celular. Modo economia de bateria pode atrasar alguns minutos. No iPhone, as notificações exigem o app instalado na Tela de Início (iOS 16.4+), e o iOS não permite vibração personalizada.</p>
       </div>`;
 
     const save = () => { Store.save(); };
+    this.pushStatus(el);
     $$('#a-theme button', el).forEach(b => b.onclick = () => { s.theme = b.dataset.t; save(); App.applyTheme(); App.render(); });
     const ins = $('#a-install', el); if (ins) ins.onclick = () => App.install();
     const sw = (name, fn) => { const i = $(`[name=${name}]`, el); if (i) i.onchange = () => { fn(i.checked); save(); if (i.checked && name !== 'vibrate' && name !== 'defaultRemind') Reminders.ensurePermission(); }; };

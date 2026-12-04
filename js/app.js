@@ -33,6 +33,7 @@ const App = {
     if (!location.hash) location.hash = '#/hoje';
     this.render(true);
     Reminders.start();
+    Push.start();
     Sync.init();
     // Re-read the linked Kindle file silently when the browser still has permission.
     if (Store.data.kindle.fileName && 'showOpenFilePicker' in window) {

@@ -1,9 +1,9 @@
 /* Attom service worker: offline cache + notification clicks */
-const CACHE = 'attom-v17';
+const CACHE = 'attom-v18';
 const GIFS = 'attom-gifs'; // exercise demonstrations, kept across app updates so they work offline at the gym
 const SHELL = [
   './', './index.html', './styles.css', './manifest.webmanifest',
-  './js/icons.js', './js/store.js', './js/ui.js', './js/reminders.js', './js/sync.js', './js/app.js',
+  './js/icons.js', './js/store.js', './js/ui.js', './js/reminders.js', './js/push.js', './js/sync.js', './js/app.js',
   './js/views/hoje.js', './js/views/calendario.js', './js/views/livros.js', './js/views/estudos.js',
   './js/views/foco.js', './js/views/treinos.js', './js/views/compras.js', './js/views/notas.js',
   './js/views/projetos.js', './js/views/metas.js', './js/views/dieta.js', './js/views/ajustes.js',
@@ -58,6 +58,39 @@ self.addEventListener('fetch', e => {
       }))
     );
   }
+});
+
+/* ---------- Push: reminders scheduled by the page (js/push.js), sent by /api/push-send ---------- */
+const idbGet = k => new Promise(ok => {
+  const r = indexedDB.open('attom-push', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('kv');
+  r.onsuccess = () => { const q = r.result.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => ok(q.result); q.onerror = () => ok(null); };
+  r.onerror = () => ok(null);
+});
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+
+self.addEventListener('push', e => {
+  e.waitUntil((async () => {
+    let p = {};
+    try { p = e.data ? e.data.json() : {}; } catch (err) {}
+    let n = { t: 'Lembrete do Attom', b: 'Abra o app para ver', u: './index.html#/hoje', g: p.key || 'attom', v: [200, 100, 200] };
+    try {
+      const key = await idbGet('aes');
+      if (key && p.iv && p.ct) {
+        const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(p.iv) }, key, unb64(p.ct));
+        n = { ...n, ...JSON.parse(new TextDecoder().decode(plain)) };
+      }
+    } catch (err) { /* key gone (app data cleared): show the generic text */ }
+    // The app is open and on screen: it shows this reminder itself
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (wins.some(c => c.visibilityState === 'visible' && c.focused)) return;
+    await self.registration.showNotification(n.t, {
+      body: n.b, tag: n.g, renotify: true,
+      icon: 'icons/icon-192.png', badge: 'icons/favicon-64.png',
+      vibrate: n.v && n.v.length ? n.v : undefined, silent: false,
+      timestamp: p.at || Date.now(), data: { url: n.u }
+    });
+  })());
 });
 
 self.addEventListener('notificationclick', e => {
