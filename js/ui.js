@@ -6,6 +6,9 @@ function esc(s) {
 function $(sel, root = document) { return root.querySelector(sel); }
 function $$(sel, root = document) { return [...root.querySelectorAll(sel)]; }
 
+/* Quick choices in the task editor; anything else goes through "Outro" */
+const REM_QUICK = [[0, 'Na hora'], [10, '10 min'], [60, '1 h']];
+
 const UI = {
   toast(msg, action) {
     const box = document.getElementById('toasts');
@@ -39,10 +42,55 @@ const UI = {
     const onKey = e => { if (e.key === 'Escape' && root.lastElementChild === sh && !Morph.el && !DatePick.el) close(); };
     document.addEventListener('keydown', onKey);
     if (!opts.sticky) bd.onclick = close;
+    UI.dragToClose(sh, bd, close);
     $$('[data-close]', sh).forEach(b => b.onclick = close);
     const first = sh.querySelector('input:not([type=checkbox]):not([type=file]):not([type=hidden]), textarea');
     if (first && !opts.noFocus && window.innerWidth > 700) setTimeout(() => first.focus(), 50);
     return { el: sh, close };
+  },
+
+  /* Bottom sheets on the phone: pull down to dismiss. Starts only when the sheet is scrolled to the
+     top and the finger moves mostly downward, so scrolling the content still works. */
+  dragToClose(sh, bd, close) {
+    const phone = () => !matchMedia('(min-width: 700px)').matches && !sh.classList.contains('full');
+    let y0 = 0, x0 = 0, t0 = 0, dy = 0, state = null;
+    sh.addEventListener('touchstart', e => {
+      if (!phone() || e.touches.length !== 1 || Morph.el || DatePick.el) { state = 'no'; return; }
+      if (e.target.closest('input[type=range], .dayblocks, .sw, textarea')) { state = 'no'; return; }
+      y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; t0 = performance.now(); dy = 0;
+      state = sh.scrollTop <= 0 ? null : 'no';
+    }, { passive: true });
+    sh.addEventListener('touchmove', e => {
+      if (state === 'no') return;
+      const ny = e.touches[0].clientY - y0, nx = e.touches[0].clientX - x0;
+      if (state === null) {
+        if (Math.abs(ny) < 6 && Math.abs(nx) < 6) return;
+        if (ny <= 0 || Math.abs(nx) > ny) { state = 'no'; return; }
+        state = 'drag';
+        sh.style.animation = 'none'; sh.style.transition = 'none'; bd.style.transition = 'none';
+        if (document.activeElement && sh.contains(document.activeElement)) document.activeElement.blur();
+      }
+      e.preventDefault();
+      dy = Math.max(0, ny);
+      sh.style.transform = `translateY(${dy}px)`;
+      bd.style.opacity = String(Math.max(0, 1 - dy / (sh.offsetHeight * 1.1)));
+    }, { passive: false });
+    const end = () => {
+      if (state !== 'drag') { state = null; return; }
+      state = null;
+      const v = dy / Math.max(1, performance.now() - t0), h = sh.offsetHeight;
+      if (dy > Math.min(140, h * 0.35) || (v > 0.5 && dy > 30)) {
+        sh.style.transition = 'transform .24s cubic-bezier(0.32, 0.72, 0, 1)'; bd.style.transition = 'opacity .24s';
+        sh.style.transform = `translateY(${h + 20}px)`; bd.style.opacity = '0';
+        if (navigator.vibrate) navigator.vibrate(8);
+        setTimeout(close, 230);
+      } else {
+        sh.style.transition = 'transform .42s var(--spring)'; bd.style.transition = 'opacity .3s';
+        sh.style.transform = ''; bd.style.opacity = '';
+      }
+    };
+    sh.addEventListener('touchend', end);
+    sh.addEventListener('touchcancel', end);
   },
 
   confirm(msg, okLabel = 'Excluir') {
@@ -77,12 +125,12 @@ const UI = {
   /* Reminder chooser: on/off switch + multiple offsets */
   reminderBox(remind, list, hasTime = true) {
     const set = new Set(list || []);
-    const custom = (list || []).filter(m => !REMINDER_OPTS.some(o => o[0] === m));
+    const custom = (list || []).filter(m => !REM_QUICK.some(o => o[0] === m));
     const lab = m => m >= 1440 && m % 1440 === 0 ? `${m / 1440} ${m === 1440 ? 'dia' : 'dias'}` : m >= 60 && m % 60 === 0 ? `${m / 60} h` : `${m} min`;
     return `<div class="rem-box" data-rem>
       <div class="rem-top"><span class="rem-t">${icon('bell', 'sm')}Lembrar antes</span>${UI.switchHTML('remind', remind && hasTime)}</div>
       <div data-rem-opts class="${remind && hasTime ? '' : 'hidden'}">
-        <div class="chips rem-chips">${REMINDER_OPTS.map(([m, l]) =>
+        <div class="chips rem-chips">${REM_QUICK.map(([m, l]) =>
           `<button type="button" class="chip ${set.has(m) ? 'on' : ''}" data-min="${m}">${l}</button>`).join('')}
           ${custom.map(m => `<button type="button" class="chip on" data-min="${m}">${lab(m)}</button>`).join('')}
           <button type="button" class="chip ghost" data-rem-other>${icon('plus', 'sm')}Outro</button>
@@ -786,3 +834,101 @@ const MModal = {
   },
   close(instant) { if (this.cur) this.cur._close(instant); }
 };
+
+/* Swipeable rows (beUI Swipeable List). Drag a row sideways to reveal its actions; a long swipe
+   runs the action nearest the edge. Markup: Swipe.row(inner, { left: [...], right: [...] }), where
+   left actions show when dragging right. Each action: { id, label, icon, tone: ok|warn|danger }. */
+const Swipe = {
+  W: 76,          // width of one action button
+  open: null,     // the row currently held open
+
+  row(inner, { key, left = [], right = [] }) {
+    const acts = (list, side) => list.length ? `<div class="sw-acts ${side}">${list.map(a =>
+      `<button type="button" class="sw-act ${a.tone || ''}" data-sw-act="${a.id}" tabindex="-1">${icon(a.icon)}<span>${a.label}</span></button>`).join('')}</div>` : '';
+    return `<div class="sw" data-sw="${key}" data-l="${left.map(a => a.id).join(' ')}" data-r="${right.map(a => a.id).join(' ')}">
+      ${acts(left, 'l')}${acts(right, 'r')}<div class="sw-fg">${inner}</div></div>`;
+  },
+
+  bind(root, onAction) {
+    $$('.sw', root).forEach(row => this.attach(row, onAction));
+  },
+
+  closeOpen(except) {
+    const o = this.open;
+    if (o && o !== except) { this.slide(o, 0); this.open = null; }
+  },
+
+  slide(row, x, ms = 380) {
+    const fg = row.querySelector('.sw-fg');
+    fg.style.transition = ms ? `transform ${ms}ms var(--spring)` : 'none';
+    fg.style.transform = x ? `translateX(${x}px)` : '';
+    const settle = () => {
+      row.style.setProperty('--sx', Math.abs(x) + 'px');
+      if (x) { row.classList.toggle('to-l', x > 0); row.classList.toggle('to-r', x < 0); }
+      else row.classList.remove('to-l', 'to-r');
+    };
+    clearTimeout(row._swT);
+    if (!ms) return settle();
+    // While animating, keep the strip as wide as the widest point so no gap opens behind the row
+    const was = parseFloat(row.style.getPropertyValue('--sx')) || 0;
+    row.style.setProperty('--sx', Math.max(was, Math.abs(x)) + 'px');
+    if (x) { row.classList.toggle('to-l', x > 0); row.classList.toggle('to-r', x < 0); }
+    row._swT = setTimeout(settle, ms);
+  },
+
+  attach(row, onAction) {
+    const fg = row.querySelector('.sw-fg');
+    const L = row.dataset.l ? row.dataset.l.split(' ') : [], R = row.dataset.r ? row.dataset.r.split(' ') : [];
+    let x0 = 0, y0 = 0, base = 0, x = 0, axis = null, id = null, t0 = 0, dragEnd = 0;
+    const run = act => {
+      this.open = null;
+      const w = row.offsetWidth, dir = L.includes(act) ? 1 : -1;
+      if (act === R[R.length - 1] || act === L[0]) this.slide(row, dir * w, 260); // fly out for the edge action
+      setTimeout(() => onAction(row.dataset.sw, act, row), 200);
+    };
+    row.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || e.target.closest('.sw-act')) return;
+      x0 = e.clientX; y0 = e.clientY; axis = null; id = e.pointerId; t0 = performance.now();
+      const m = /translateX\((-?[\d.]+)px\)/.exec(fg.style.transform); base = m ? +m[1] : 0; x = base;
+    });
+    row.addEventListener('pointermove', e => {
+      if (e.pointerId !== id) return;
+      const dx = e.clientX - x0, dy = e.clientY - y0;
+      if (!axis) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        axis = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y';
+        if (axis === 'y') { id = null; return; }
+        try { row.setPointerCapture(id); } catch (x) { } this.closeOpen(row);
+      }
+      let nx = base + dx;
+      if (nx > 0 && !L.length || nx < 0 && !R.length) nx = nx / 6;          // nothing on that side: resist
+      const max = (nx > 0 ? L.length : R.length) * this.W;
+      if (Math.abs(nx) > max) nx = Math.sign(nx) * (max + (Math.abs(nx) - max) * 0.55); // stretch past the buttons
+      x = nx; this.slide(row, x, 0);
+      row.classList.toggle('arm', Math.abs(x) > row.offsetWidth * 0.55);
+    });
+    const end = e => {
+      if (e.pointerId !== id) return; id = null;
+      if (axis !== 'x') return;
+      dragEnd = performance.now();
+      const v = (x - base) / Math.max(1, performance.now() - t0);  // px per ms
+      const w = row.offsetWidth, side = x > 0 ? L : R;
+      row.classList.remove('arm');
+      if (side.length && Math.abs(x) > w * 0.55) return run(x > 0 ? L[0] : R[R.length - 1]);
+      const width = side.length * this.W;
+      const keep = side.length && (Math.abs(x) > width / 2 || Math.sign(v) === Math.sign(x) && Math.abs(v) > 0.4 && Math.abs(x) > 24);
+      this.slide(row, keep ? Math.sign(x) * width : 0);
+      this.open = keep ? row : null;
+    };
+    row.addEventListener('pointerup', end);
+    row.addEventListener('pointercancel', end);
+    // A drag is not a tap: stop the click that follows it, and a tap on an open row just closes it
+    row.addEventListener('click', e => {
+      if (performance.now() - dragEnd < 350) { e.stopPropagation(); e.preventDefault(); return; }
+      const a = e.target.closest('.sw-act');
+      if (a) { e.stopPropagation(); return run(a.dataset.swAct); }
+      if (this.open === row) { e.stopPropagation(); e.preventDefault(); this.closeOpen(); }
+    }, true);
+  }
+};
+document.addEventListener('pointerdown', e => { if (Swipe.open && !Swipe.open.contains(e.target)) Swipe.closeOpen(); }, true);

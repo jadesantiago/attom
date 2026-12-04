@@ -903,3 +903,26 @@ body.locked { overflow: hidden; }
 @keyframes draw { to { stroke-dashoffset: 0; } }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .login-card { animation: none; } .fld-lb, .fld-ic { transition: none; } }
+
+/* ============ Swipeable rows (beUI Swipeable List) ============ */
+.sw { position: relative; border-radius: var(--r); overflow: hidden; touch-action: pan-y; isolation: isolate; }
+.sw-fg { position: relative; z-index: 1; will-change: transform; }
+.sw-fg > .task { margin: 0; }
+.sw-acts { position: absolute; top: 0; bottom: 0; display: flex; z-index: 0; opacity: 0; transition: opacity .15s; }
+.sw-acts.l { left: 0; }
+.sw-acts.r { right: 0; }
+.sw.to-l .sw-acts.l, .sw.to-r .sw-acts.r { opacity: 1; }
+.sw-act { width: 76px; border: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font: 600 12px var(--sans); color: #fff; cursor: pointer; transition: flex-grow .3s var(--spring), width .3s var(--spring); }
+.sw-act svg { width: 20px; height: 20px; transition: transform .3s var(--spring); }
+.sw-act.ok { background: var(--ok); }
+.sw-act.warn { background: var(--accent); }
+.sw-act.danger { background: var(--warn); }
+/* Long swipe armed: the edge action takes the whole strip so it is clear what releasing will do */
+/* The strip always fills the gap the row leaves; the edge action grows into it */
+.sw-acts { min-width: var(--sx, 0px); }
+.sw-acts.l .sw-act:first-child, .sw-acts.r .sw-act:last-child { flex: 1 0 76px; }
+.sw.arm.to-l .sw-acts.l .sw-act:first-child { align-items: flex-start; padding-left: 28px; }
+.sw.arm.to-r .sw-acts.r .sw-act:last-child { align-items: flex-end; padding-right: 28px; }
+.sw.arm.to-r .sw-acts.r .sw-act:not(:last-child) { display: none; }
+.sw.arm .sw-act svg { transform: scale(1.15); }
+@media (prefers-reduced-motion: reduce) { .sw-act, .sw-act svg { transition: none; } }

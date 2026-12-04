@@ -67,14 +67,49 @@ Views.hoje = {
       App.render();
     });
     $$('[data-open]', el).forEach(b => b.onclick = () => Views.calendario.edit(d.events.find(x => x.id === b.dataset.open), { date: sel }));
+    Swipe.bind(el, (id, act) => this.swipeAction(id, act, sel));
     $$('#h-add', el).forEach(b => b.onclick = () => Views.calendario.edit(null, { date: sel }));
     const hn = $('#h-notif', el); if (hn) hn.onclick = () => Reminders.ensurePermission().then(() => App.render());
     const hi = $('#h-install', el); if (hi) hi.onclick = () => App.install();
     $$('[data-water]', el).forEach(b => b.onclick = e => { e.preventDefault(); Views.dieta.addWater(+b.dataset.water); App.render(); });
   },
 
+  /* Swipe actions on a task row: right = concluir, left = amanhã / apagar */
+  async swipeAction(id, act, sel) {
+    const d = Store.data, ev = d.events.find(x => x.id === id);
+    if (!ev) return App.render();
+    if (act === 'done') {
+      Store.set(() => toggleDone(ev, sel));
+      if (isDone(ev, sel)) Reminders.vibrate([30]);
+      return App.render();
+    }
+    if (act === 'later') {
+      const was = ev.date;
+      Store.set(() => { ev.date = addDays(sel, 1); Object.keys(d.fired).filter(k => k.startsWith(`ev:${ev.id}:`)).forEach(k => delete d.fired[k]); });
+      App.render(); Reminders.check();
+      return UI.toast('Movida para amanhã', { label: 'Desfazer', fn: () => { Store.set(() => { ev.date = was; }); App.render(); Reminders.check(); } });
+    }
+    if (act === 'del') {
+      const repeats = ev.repeat && ev.repeat !== 'none';
+      if (repeats && !await UI.confirm(`Excluir "${ev.title}" e todas as repetições?`)) return App.render();
+      const i = d.events.indexOf(ev);
+      Store.set(data => { data.events = data.events.filter(x => x.id !== id); });
+      App.render();
+      UI.toast(repeats ? 'Excluída' : 'Tarefa apagada', { label: 'Desfazer', fn: () => { Store.set(data => { data.events.splice(Math.min(i, data.events.length), 0, ev); }); App.render(); } });
+    }
+  },
+
   taskCard(e, iso) {
     const done = isDone(e, iso);
+    const repeats = e.repeat && e.repeat !== 'none';
+    return Swipe.row(this.taskInner(e, iso, done), {
+      key: e.id,
+      left: [{ id: 'done', label: done ? 'Desfazer' : 'Concluir', icon: done ? 'reset' : 'check', tone: 'ok' }],
+      right: [...(repeats ? [] : [{ id: 'later', label: 'Amanhã', icon: 'clock', tone: 'warn' }]), { id: 'del', label: 'Apagar', icon: 'trash', tone: 'danger' }]
+    });
+  },
+
+  taskInner(e, iso, done) {
     const dur = e.start && e.end ? toMin(e.end) - toMin(e.start) : 0;
     const durTxt = dur > 0 ? (dur >= 60 ? `${Math.floor(dur / 60)}h${dur % 60 ? pad(dur % 60) : ''}` : `${dur} min`) : '';
     return `<div class="task ${done ? 'done' : ''} ${e.kind === 'compromisso' ? 'event' : ''}">
