@@ -32,6 +32,15 @@ function validSub(sub) {
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
+  // Delivery history of one scheduled reminder (ids are unguessable and logs carry no content)
+  const status = req.method === 'GET' && String((req.query && req.query.status) || '');
+  if (status && configured()) {
+    if (!/^msg_[A-Za-z0-9]{10,80}$/.test(status)) return res.status(400).json({ error: 'bad-id' });
+    try {
+      const r = await qstash().logs({ messageIds: [status] });
+      return res.status(200).json({ logs: (r.logs || []).map(l => ({ state: l.state, time: l.time, error: l.error })) });
+    } catch (e) { return res.status(502).json({ error: 'qstash' }); }
+  }
   if (req.method === 'GET') return res.status(200).json({ configured: configured(), publicKey: process.env.VAPID_PUBLIC_KEY || null });
   if (req.method !== 'POST') { res.setHeader('Allow', 'GET, POST'); return res.status(405).json({ error: 'method' }); }
   if (!configured()) return res.status(503).json({ error: 'not-configured' });
