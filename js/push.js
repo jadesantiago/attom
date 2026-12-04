@@ -109,7 +109,13 @@ const Push = {
   async test() {
     const cfg = await this.config();
     if (!cfg.configured || !cfg.publicKey) throw new Error('servidor sem push');
+    // Always start the test from a brand-new subscription: browsers (Brave especially) can keep
+    // handing back one the push service has already dropped, which silently loses every reminder.
+    const reg = await navigator.serviceWorker.ready, old = await reg.pushManager.getSubscription();
+    if (old) await old.unsubscribe().catch(() => {});
+    this.state.endpoint = null; this.save();
     const sub = (await this.subscription(cfg.publicKey)).toJSON();
+    this.sync(true);                                   // move the real reminders to the new subscription
     const s = Store.data.settings, at = Date.now() + 20000, key = 'test:' + at;
     const sealed = await this.seal({ t: 'Teste do Attom', b: 'Chegou com o app fechado. Os lembretes vão funcionar assim.', u: './index.html#/ajustes', g: 'attom-test', v: s.vibrate ? s.vibratePattern : [200, 100, 200] });
     const r = await this.api({ action: 'schedule', sub, items: [{ key, at, ...sealed }] });
@@ -128,9 +134,7 @@ const Push = {
       if (!r.ok) return null;
       const j = await r.json();
       const last = (j.logs || []).find(l => l.state === 'DELIVERED' || l.state === 'FAILED' || l.state === 'ERROR') || (j.logs || [])[0];
-      let body = null;
-      if (last && last.body) { try { body = JSON.parse(last.body); } catch (e) { try { body = JSON.parse(atob(last.body)); } catch (x) {} } }
-      return { at: t.at, pending: !!j.pending && !last, state: last && last.state, gone: !!(body && body.gone), error: last && last.error };
+      return { at: t.at, pending: !!j.pending && !last, state: last && last.state, gone: !!(last && last.gone), error: last && last.error };
     } catch (e) { return null; }
   },
 

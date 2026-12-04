@@ -43,7 +43,8 @@ export default async function handler(req, res) {
         q.logs({ messageIds: [status] }).catch(() => ({ logs: [] })),
         q.messages.get(status).catch(() => null)
       ]);
-      const logs = (a.logs || []).map(l => ({ state: l.state, time: l.time, error: l.error, status: l.responseStatus, body: l.responseBody }));
+      const parse = b => { if (!b) return null; try { return JSON.parse(b); } catch (e) { try { return JSON.parse(Buffer.from(b, 'base64').toString('utf8')); } catch (x) { return null; } } };
+      const logs = (a.logs || []).map(l => { const b = parse(l.responseBody); return { state: l.state, time: l.time, error: l.error, status: l.responseStatus, gone: !!(b && b.gone), pushStatus: b && b.status }; });
       return res.status(200).json({ pending: m ? { notBefore: m.notBefore } : null, logs });
     } catch (e) { return res.status(502).json({ error: 'qstash' }); }
   }

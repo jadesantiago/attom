@@ -36,8 +36,7 @@ Views.ajustes = {
     if (!r) return;
     const when = new Date(r.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
     if (r.gone) {
-      say(`Último teste (${when}): a inscrição deste aparelho tinha expirado. Refiz a inscrição; envie outro teste.`);
-      Push.resubscribe();
+      say(`Último teste (${when}): o serviço de push do navegador recusou a inscrição nova logo de cara. ${navigator.brave !== undefined ? 'O push do Brave não está funcionando neste aparelho: use o Attom pelo Chrome ou Edge para receber lembretes com o app fechado.' : 'Tente outro navegador (Chrome ou Edge).'}`);
     } else if (r.state === 'DELIVERED') say(`Último teste (${when}): o servidor entregou ao serviço de push. Se não apareceu, o bloqueio está no aparelho (veja a nota abaixo).`);
     else if (r.state === 'FAILED' || r.state === 'ERROR') say(`Último teste (${when}) falhou no servidor${r.error ? ': ' + r.error : ''}.`);
     else if (r.pending) say(`Teste agendado para ${when}.`);
