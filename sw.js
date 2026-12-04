@@ -1,9 +1,9 @@
 /* Attom service worker: offline cache + notification clicks */
-const CACHE = 'attom-v18';
+const CACHE = 'attom-v19';
 const GIFS = 'attom-gifs'; // exercise demonstrations, kept across app updates so they work offline at the gym
 const SHELL = [
   './', './index.html', './styles.css', './manifest.webmanifest',
-  './js/icons.js', './js/store.js', './js/ui.js', './js/reminders.js', './js/push.js', './js/sync.js', './js/app.js',
+  './js/icons.js', './js/store.js', './js/ui.js', './js/reminders.js', './js/auth.js', './js/push.js', './js/sync.js', './js/app.js',
   './js/views/hoje.js', './js/views/calendario.js', './js/views/livros.js', './js/views/estudos.js',
   './js/views/foco.js', './js/views/treinos.js', './js/views/compras.js', './js/views/notas.js',
   './js/views/projetos.js', './js/views/metas.js', './js/views/dieta.js', './js/views/ajustes.js',

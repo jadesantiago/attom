@@ -69,11 +69,15 @@ Views.ajustes = {
         row('Backup', Sync.enabled() ? 'Cópia extra em arquivo, além da nuvem.' : 'Sem a nuvem, os dados ficam só neste aparelho. Exporte para guardar uma cópia.', `<div class="flex"><button class="btn sm" id="a-exp">${icon('download', 'sm')} Exportar</button><button class="btn sm" id="a-imp">${icon('upload', 'sm')} Importar</button></div>`) +
         row('Apagar tudo', 'Volta ao estado inicial', `<button class="btn sm danger" id="a-reset">Apagar</button>`))}
 
+      ${sec('Conta',
+        row('Sair', 'Pede usuário e senha de novo ao abrir. Seus dados continuam neste aparelho.', `<button class="btn sm" id="a-logout">${icon('logout', 'sm')} Sair</button>`))}
+
       <p class="muted small" style="margin-top:20px;line-height:1.6">Sobre os lembretes: com o app fechado eles chegam como notificação push, inclusive com a tela bloqueada. Para aparecerem na tela de bloqueio, deixe as notificações do Attom (ou do navegador) liberadas para a tela de bloqueio nas configurações do celular. Modo economia de bateria pode atrasar alguns minutos. No iPhone, as notificações exigem o app instalado na Tela de Início (iOS 16.4+), e o iOS não permite vibração personalizada.</p>
       </div>`;
 
     const save = () => { Store.save(); };
     this.pushStatus(el);
+    $('#a-logout', el).onclick = () => Auth.logout();
     $$('#a-theme button', el).forEach(b => b.onclick = () => { s.theme = b.dataset.t; save(); App.applyTheme(); App.render(); });
     const ins = $('#a-install', el); if (ins) ins.onclick = () => App.install();
     const sw = (name, fn) => { const i = $(`[name=${name}]`, el); if (i) i.onchange = () => { fn(i.checked); save(); if (i.checked && name !== 'vibrate' && name !== 'defaultRemind') Reminders.ensurePermission(); }; };

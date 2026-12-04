@@ -129,7 +129,8 @@ const Sync = {
 
   /* ---------- server ---------- */
   async pull(id) {
-    const r = await fetch(`api/sync?id=${id}`, { cache: 'no-store' });
+    const r = await fetch(`api/sync?id=${id}`, { cache: 'no-store', headers: Auth.headers() });
+    if (r.status === 401) Auth.expired();
     if (r.status === 404) return null;
     if (!r.ok) throw new Error(`servidor respondeu ${r.status}`);
     return { payload: await r.json(), etag: r.headers.get('x-sync-etag') };
@@ -137,9 +138,10 @@ const Sync = {
   async push(id, payload, etag) {
     const r = await fetch(`api/sync?id=${id}`, {
       method: 'PUT', cache: 'no-store',
-      headers: { 'Content-Type': 'application/json', 'x-if-match': etag || 'none' },
+      headers: { 'Content-Type': 'application/json', 'x-if-match': etag || 'none', ...Auth.headers() },
       body: JSON.stringify(payload)
     });
+    if (r.status === 401) Auth.expired();
     if (r.status === 409) return { conflict: true };
     if (r.status === 413) throw new Error('dados grandes demais para sincronizar');
     if (!r.ok) throw new Error(`servidor respondeu ${r.status}`);

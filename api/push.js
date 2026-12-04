@@ -11,6 +11,7 @@
  *   POST { action: 'cancel', ids: [messageId] }                    -> { ok }
  */
 import { Client } from '@upstash/qstash';
+import { authConfigured, verifyToken } from './_auth.js';
 
 // The Upstash integration may add a custom prefix (MYAPP_QSTASH_TOKEN): accept either form
 const env = name => process.env[name] || Object.entries(process.env).find(([k]) => k.endsWith('_' + name))?.[1];
@@ -49,6 +50,7 @@ export default async function handler(req, res) {
   if (req.method === 'GET') return res.status(200).json({ configured: configured(), publicKey: process.env.VAPID_PUBLIC_KEY || null });
   if (req.method !== 'POST') { res.setHeader('Allow', 'GET, POST'); return res.status(405).json({ error: 'method' }); }
   if (!configured()) return res.status(503).json({ error: 'not-configured' });
+  if (authConfigured() && !verifyToken(req)) return res.status(401).json({ error: 'login' }); // only the signed-in app may schedule
 
   const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
   const q = qstash();

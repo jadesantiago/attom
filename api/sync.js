@@ -7,6 +7,7 @@
  * so two devices syncing at once can never overwrite each other blindly.
  */
 import { get, put, BlobPreconditionFailedError } from '@vercel/blob';
+import { authConfigured, verifyToken } from './_auth.js';
 
 const MAX = 3_500_000; // bytes of JSON
 // Reads can report a weak ETag (W/"abc") while conditional writes need the strong form ("abc").
@@ -14,6 +15,7 @@ const strong = e => String(e || '').replace(/^W\//, '');
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
+  if (authConfigured() && !verifyToken(req)) return res.status(401).json({ error: 'login' });
   const id = String((req.query && req.query.id) || '');
   if (!/^[a-f0-9]{64}$/.test(id)) return res.status(400).json({ error: 'bad-id' });
   const pathname = `sync/${id}.json`;

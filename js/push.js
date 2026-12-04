@@ -60,7 +60,8 @@ const Push = {
   },
 
   async api(body) {
-    const r = await fetch('api/push', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const r = await fetch('api/push', { method: 'POST', headers: { 'Content-Type': 'application/json', ...Auth.headers() }, body: JSON.stringify(body) });
+    if (r.status === 401) Auth.expired();
     if (!r.ok) throw new Error('push ' + r.status);
     return r.json();
   },

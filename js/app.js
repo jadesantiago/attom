@@ -11,6 +11,7 @@ const App = {
   route: 'hoje', params: [], installEvt: null,
 
   init() {
+    if (!Auth.ok()) return Auth.show(() => App.init());
     Store.load();
     Views.dieta.seedPlan();
     this.applyTheme();
