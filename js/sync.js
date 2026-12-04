@@ -49,17 +49,25 @@ function merge3(b, l, r, prefer = 'local') {
 }
 
 const Sync = {
-  meta: null, busy: false, again: false, timer: null, applying: false,
+  meta: null, busy: false, again: false, timer: null, applying: false, lastPull: 0,
   status: 'off', lastError: '', _key: null, _keyFor: '',
 
   /* ---------- setup ---------- */
   init() {
     try { this.meta = JSON.parse(localStorage.getItem(SYNC_KEY) || 'null'); } catch (e) { this.meta = null; }
-    Store.onChange(() => { if (!this.applying && this.enabled()) this.schedule(2500); });
+    Store.onChange(() => { if (!this.applying && this.enabled()) this.schedule(1000); });
+    // Coming back to the app: on the phone that is visibilitychange; on the computer, switching
+    // windows only fires focus. Either way, fetch what the other device changed right away.
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') this.syncNow(); });
+    window.addEventListener('focus', () => { if (Date.now() - this.lastPull > 3000) this.syncNow(); });
+    window.addEventListener('pageshow', e => { if (e.persisted) this.syncNow(); });
     window.addEventListener('online', () => this.syncNow());
     window.addEventListener('offline', () => this.setStatus('offline'));
-    setInterval(() => { if (document.visibilityState === 'visible') this.syncNow(); }, 60000);
+    // While the app is on screen, check every 20 s (every 60 s if it is visible but not focused)
+    setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - this.lastPull >= (document.hasFocus() ? 20000 : 60000) - 500) this.syncNow();
+    }, 5000);
     if (this.enabled()) { this.setStatus('idle'); this.syncNow(); }
   },
   enabled() { return !!(this.meta && this.meta.code && this.meta.id); },
@@ -183,7 +191,7 @@ const Sync = {
     if (!this.enabled()) return;
     if (!navigator.onLine) { this.setStatus('offline'); return; }
     if (this.busy) { this.again = true; return; }
-    this.busy = true; this.setStatus('syncing');
+    this.busy = true; this.lastPull = Date.now(); this.setStatus('syncing');
     let deferred = false;
     try {
       const key = await this.keyFor(this.meta.code), id = this.meta.id;
