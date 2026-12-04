@@ -53,12 +53,29 @@ Views.dieta = {
     if (todayISO() <= iso && !day.length) this.applyPlan(iso, DIET_PLANS[0]); else Store.save();
   },
 
+  /* Meals that came from a ready-made day, on the selected date */
+  planItems() {
+    const day = this.day(this.sel);
+    return day.meals.filter(m => DIET_PLANS.some(p => m.id.startsWith(`${p.id}-${this.sel}-`)));
+  },
+
+  removePlan() {
+    const day = this.day(this.sel), gone = this.planItems();
+    if (!gone.length) return;
+    day.meals = day.meals.filter(m => !gone.includes(m)); Store.save(); App.render();
+    UI.toast(`Cardápio removido (${gone.length} itens)`, { label: 'Desfazer', fn: () => { day.meals.push(...gone); Store.save(); App.render(); } });
+  },
+
   pickPlan() {
+    const used = this.planItems().length;
     const sh = UI.sheet(`<div class="sheet-head"><h2>Cardápios</h2><button class="icon-btn plain" data-close>${icon('x')}</button></div>
       <div class="list">${DIET_PLANS.map(p => {
         const k = p.items.reduce((a, x) => a + x[3], 0), g = p.items.reduce((a, x) => a + x[4], 0);
         return `<button class="row click" data-p="${p.id}" style="text-align:left"><span class="grow"><span class="title">${esc(p.name)}</span><br><span class="muted small">${esc(p.desc)}</span></span><span class="muted small num">${fmtNum(k)} kcal · ${g} g prot</span></button>`;
-      }).join('')}</div>`);
+      }).join('')}</div>
+      ${used ? `<div class="sheet-foot"><button class="btn danger" data-rm>${icon('trash', 'sm')} Remover cardápio deste dia</button></div>` : ''}`);
+    const rm = $('[data-rm]', sh.el);
+    if (rm) rm.onclick = () => { sh.close(); this.removePlan(); };
     $$('[data-p]', sh.el).forEach(b => b.onclick = () => {
       this.applyPlan(this.sel, DIET_PLANS.find(p => p.id === b.dataset.p));
       sh.close(); App.render(); UI.toast(`Cardápio adicionado em ${fmtDate(this.sel).toLowerCase()}`);
@@ -115,8 +132,11 @@ Views.dieta = {
           <div class="h2">Refeições <span class="flex"><button class="btn sm ghost" id="dt-plan">${icon('list', 'sm')} Cardápio</button><button class="btn sm ghost" id="dt-copy" title="Copiar refeições do dia anterior">${icon('repeat', 'sm')} Repetir ontem</button><button class="btn sm" id="dt-add">${icon('plus', 'sm')} Alimento</button></span></div>
           ${day.meals.length ? MEALS.filter(m => day.meals.some(x => x.meal === m)).map(m => {
             const items = day.meals.filter(x => x.meal === m);
-            return `<div class="section-label">${m}<span class="num" style="margin-left:auto">${fmtNum(items.reduce((a, x) => a + (+x.kcal || 0), 0))} kcal</span></div>
-              <div class="list">${items.map(x => `<div class="row click" data-m="${x.id}"><span class="grow"><span class="title">${esc(x.food)}</span>${x.qty ? `<span class="muted small"> · ${esc(x.qty)}</span>` : ''}</span><span class="muted small num">${fmtNum(x.kcal)} kcal${x.prot ? ' · ' + x.prot + ' g prot' : ''}</span></div>`).join('')}</div>`;
+            const k = items.reduce((a, x) => a + (+x.kcal || 0), 0), g = items.reduce((a, x) => a + (+x.prot || 0), 0);
+            return `<div class="meal">
+              <div class="meal-head"><span>${m}</span><span class="num">${fmtNum(k)} kcal${g ? ` · ${fmtNum(g)} g` : ''}</span></div>
+              ${items.map(x => `<button class="meal-item" data-m="${x.id}"><span class="mi-name">${esc(x.food)}${x.qty ? `<span> ${esc(x.qty)}</span>` : ''}</span><span class="num">${fmtNum(x.kcal)}${x.prot ? ` · ${x.prot} g` : ''}</span></button>`).join('')}
+            </div>`;
           }).join('') : UI.empty('Nada registrado', 'Anote o que comeu para acompanhar calorias e proteína.')}
           <button class="btn sm ghost mt" id="dt-goals">${icon('settings', 'sm')} Metas diárias</button>
         </div>

@@ -640,6 +640,14 @@ button.chip:hover { background: var(--card-2); }
 /* misc */
 .kbd { font-size: 11px; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .divider { height: 1px; background: var(--line); margin: 16px 0; }
+.meal { background: var(--card); border-radius: var(--r); padding: 4px; margin-bottom: 8px; }
+.meal-head { display: flex; justify-content: space-between; gap: 8px; padding: 8px 12px 4px; font-size: 13px; font-weight: 600; }
+.meal-head .num { color: var(--muted); font-weight: 500; }
+.meal-item { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; padding: 8px 12px; border-radius: 10px; text-align: left; font-size: 14px; transition: background-color .14s var(--ease); }
+.meal-item:hover { background: var(--card-2); }
+.mi-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mi-name span { color: var(--muted); font-size: 13px; }
+.meal-item .num { flex: none; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .mt { margin-top: 16px; } .mt-s { margin-top: 8px; } .mb { margin-bottom: 16px; }
 .flex { display: flex; gap: 8px; align-items: center; } .between { justify-content: space-between; } .wrap { flex-wrap: wrap; }
 .small { font-size: 13px; }
