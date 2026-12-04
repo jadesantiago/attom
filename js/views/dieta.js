@@ -1,5 +1,6 @@
 /* ============ Dieta + Água ============ */
 const MEALS = ['Café da manhã', 'Lanche da manhã', 'Almoço', 'Lanche da tarde', 'Jantar', 'Ceia'];
+const MEAL_ICONS = { 'Café da manhã': 'sunrise', 'Lanche da manhã': 'coffee', 'Almoço': 'sun', 'Lanche da tarde': 'cup', 'Jantar': 'moon', 'Ceia': 'star' };
 
 /* Ready-made days. Values per portion, rounded from TACO and labels. */
 const DIET_PLANS = [
@@ -27,6 +28,7 @@ const DIET_PLANS = [
 Views.dieta = {
   title: 'Dieta e água',
   sel: null,
+  openMeal: undefined, // undefined: open the next meal by the clock; null: all closed
 
   day(iso) {
     const days = Store.data.diet.days;
@@ -51,6 +53,40 @@ Views.dieta = {
     s.seeded = true;
     const day = (Store.data.diet.days[iso] || {}).meals || [];
     if (todayISO() <= iso && !day.length) this.applyPlan(iso, DIET_PLANS[0]); else Store.save();
+  },
+
+  /* Bouncy accordion (beUI): one meal open at a time; the open one springs apart from its neighbours */
+  accordion(day) {
+    const meals = MEALS.filter(m => day.meals.some(x => x.meal === m));
+    if (this.openMeal === undefined) {
+      const h = new Date().getHours(), byClock = h < 10 ? 0 : h < 12 ? 1 : h < 15 ? 2 : h < 18 ? 3 : h < 21 ? 4 : 5;
+      this.openMeal = meals.find(m => MEALS.indexOf(m) >= byClock) || meals[0];
+    }
+    const open = meals.indexOf(this.openMeal);
+    return `<div class="bacc">${meals.map((m, i) => {
+      const items = day.meals.filter(x => x.meal === m);
+      const k = items.reduce((a, x) => a + (+x.kcal || 0), 0), g = items.reduce((a, x) => a + (+x.prot || 0), 0);
+      const cls = i === open ? 'open' : i === open - 1 ? 'pre' : i === open + 1 ? 'post' : '';
+      return `<div class="bacc-item ${cls}" data-meal="${esc(m)}">
+        <button class="bacc-trig" aria-expanded="${i === open}" aria-controls="ml-${i}">
+          ${icon(MEAL_ICONS[m] || 'drop', 'sm')}<span class="bacc-title">${m}</span>
+          <span class="bacc-sum num">${fmtNum(k)} kcal</span><span class="bacc-chev">${icon('down', 'sm')}</span></button>
+        <div class="bacc-body" id="ml-${i}" role="region"><div class="bacc-in">
+          ${items.map(x => `<button class="meal-item" data-m="${x.id}"><span class="mi-name">${esc(x.food)}${x.qty ? `<span> ${esc(x.qty)}</span>` : ''}</span><span class="num">${fmtNum(x.kcal)} kcal${x.prot ? ` · ${x.prot} g` : ''}</span></button>`).join('')}
+          ${g ? `<div class="bacc-foot num">${fmtNum(g)} g de proteína</div>` : ''}
+        </div></div></div>`;
+    }).join('')}</div>`;
+  },
+  bindAccordion(el) {
+    const items = $$('.bacc-item', el);
+    const paint = () => items.forEach((it, i) => {
+      const o = items.findIndex(x => x.dataset.meal === this.openMeal);
+      it.classList.toggle('open', i === o); it.classList.toggle('pre', o >= 0 && i === o - 1); it.classList.toggle('post', o >= 0 && i === o + 1);
+      $('.bacc-trig', it).setAttribute('aria-expanded', i === o);
+    });
+    items.forEach(it => $('.bacc-trig', it).onclick = () => {
+      this.openMeal = this.openMeal === it.dataset.meal ? null : it.dataset.meal; paint();
+    });
   },
 
   /* Meals that came from a ready-made day, on the selected date */
@@ -130,21 +166,14 @@ Views.dieta = {
             <div class="card"><div class="flex between"><span class="lbl">Proteína</span>${UI.ring(prot / s.diet.prot, 34, 4, 'var(--accent)')}</div><div class="figure">${fmtNum(prot)}<span class="unit"> / ${fmtNum(s.diet.prot)} g</span></div></div>
           </div>
           <div class="h2">Refeições <span class="flex"><button class="btn sm ghost" id="dt-plan">${icon('list', 'sm')} Cardápio</button><button class="btn sm ghost" id="dt-copy" title="Copiar refeições do dia anterior">${icon('repeat', 'sm')} Repetir ontem</button><button class="btn sm" id="dt-add">${icon('plus', 'sm')} Alimento</button></span></div>
-          ${day.meals.length ? MEALS.filter(m => day.meals.some(x => x.meal === m)).map(m => {
-            const items = day.meals.filter(x => x.meal === m);
-            const k = items.reduce((a, x) => a + (+x.kcal || 0), 0), g = items.reduce((a, x) => a + (+x.prot || 0), 0);
-            return `<div class="meal">
-              <div class="meal-head"><span>${m}</span><span class="num">${fmtNum(k)} kcal${g ? ` · ${fmtNum(g)} g` : ''}</span></div>
-              ${items.map(x => `<button class="meal-item" data-m="${x.id}"><span class="mi-name">${esc(x.food)}${x.qty ? `<span> ${esc(x.qty)}</span>` : ''}</span><span class="num">${fmtNum(x.kcal)}${x.prot ? ` · ${x.prot} g` : ''}</span></button>`).join('')}
-            </div>`;
-          }).join('') : UI.empty('Nada registrado', 'Anote o que comeu para acompanhar calorias e proteína.')}
+          ${day.meals.length ? this.accordion(day) : UI.empty('Nada registrado', 'Anote o que comeu para acompanhar calorias e proteína.')}
           <button class="btn sm ghost mt" id="dt-goals">${icon('settings', 'sm')} Metas diárias</button>
         </div>
       </div>`;
 
-    $('#dt-prev', el).onclick = () => { this.sel = addDays(this.sel, -1); App.render(); };
-    $('#dt-next', el).onclick = () => { this.sel = addDays(this.sel, 1); App.render(); };
-    $('#dt-today', el).onclick = () => { this.sel = t; App.render(); };
+    $('#dt-prev', el).onclick = () => { this.sel = addDays(this.sel, -1); this.openMeal = undefined; App.render(); };
+    $('#dt-next', el).onclick = () => { this.sel = addDays(this.sel, 1); this.openMeal = undefined; App.render(); };
+    $('#dt-today', el).onclick = () => { this.sel = t; this.openMeal = undefined; App.render(); };
     $$('[data-w]', el).forEach(b => b.onclick = () => {
       if (this.sel === t) this.addWater(+b.dataset.w);
       else { day.water = Math.max(0, (day.water || 0) + +b.dataset.w); Store.save(); App.render(); }
@@ -153,6 +182,7 @@ Views.dieta = {
     $('#dt-add', el).onclick = () => this.editMeal(null);
     $('#dt-plan', el).onclick = () => this.pickPlan();
     $$('[data-m]', el).forEach(r => r.onclick = () => this.editMeal(day.meals.find(x => x.id === r.dataset.m)));
+    this.bindAccordion(el);
     $('#dt-copy', el).onclick = () => {
       const prev = (d.diet.days[addDays(this.sel, -1)] || {}).meals || [];
       if (!prev.length) { UI.toast('Nada registrado no dia anterior'); return; }

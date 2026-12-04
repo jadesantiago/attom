@@ -640,9 +640,26 @@ button.chip:hover { background: var(--card-2); }
 /* misc */
 .kbd { font-size: 11px; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .divider { height: 1px; background: var(--line); margin: 16px 0; }
-.meal { background: var(--card); border-radius: var(--r); padding: 4px; margin-bottom: 8px; }
-.meal-head { display: flex; justify-content: space-between; gap: 8px; padding: 8px 12px 4px; font-size: 13px; font-weight: 600; }
-.meal-head .num { color: var(--muted); font-weight: 500; }
+.bacc { display: flex; flex-direction: column; }
+.bacc-item { background: var(--card); border-radius: 0; transition: margin .55s var(--spring), border-radius .45s var(--spring); }
+.bacc-item:first-child { border-top-left-radius: 20px; border-top-right-radius: 20px; }
+.bacc-item:last-child { border-bottom-left-radius: 20px; border-bottom-right-radius: 20px; }
+.bacc-item.pre { border-bottom-left-radius: 20px; border-bottom-right-radius: 20px; }
+.bacc-item.post { border-top-left-radius: 20px; border-top-right-radius: 20px; }
+.bacc-item.open { border-radius: 20px; margin: 8px 0; }
+.bacc-item.open:first-child { margin-top: 0; } .bacc-item.open:last-child { margin-bottom: 0; }
+.bacc-trig { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; text-align: left; color: var(--ink); }
+.bacc-trig > svg { color: var(--muted); flex: none; }
+.bacc-title { flex: 1; min-width: 0; font-weight: 600; font-size: 15px; }
+.bacc-sum { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.bacc-chev { display: grid; color: var(--muted); transition: transform .45s var(--spring); }
+.bacc-item.open .bacc-chev { transform: rotate(180deg); }
+.bacc-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .55s var(--spring); }
+.bacc-item.open .bacc-body { grid-template-rows: 1fr; }
+.bacc-in { overflow: hidden; min-height: 0; padding: 0 4px; opacity: 0; transform: translateY(-4px); transition: opacity .2s var(--ease), transform .4s var(--spring); }
+.bacc-item.open .bacc-in { opacity: 1; transform: none; transition-delay: .06s; padding-bottom: 8px; }
+.bacc-foot { padding: 4px 12px 0; font-size: 12px; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .bacc-item, .bacc-body, .bacc-in, .bacc-chev { transition: none; } }
 .meal-item { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; padding: 8px 12px; border-radius: 10px; text-align: left; font-size: 14px; transition: background-color .14s var(--ease); }
 .meal-item:hover { background: var(--card-2); }
 .mi-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
