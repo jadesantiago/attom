@@ -111,7 +111,7 @@ Views.hoje = {
         <div class="grow">
           <span class="k">Água hoje</span>
           <div class="figure">${fmtL(water, false)}<span class="unit"> / ${fmtL(s.water.goal)}</span></div>
-          <span class="muted small">${left ? `${left} ${left === 1 ? 'copo' : 'copos'} de ${s.water.cup} ml para a meta` : 'Meta do dia concluída'}</span>
+          <span class="muted small">${left ? `Faltam ${left} × ${s.water.cup} ml` : 'Meta do dia concluída'}</span>
         </div>
         <button class="btn sm primary" data-water="${s.water.cup}" aria-label="Adicionar ${s.water.cup} ml de água">${icon('plus', 'sm')}${s.water.cup} ml</button>
       </a>

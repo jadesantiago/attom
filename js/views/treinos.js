@@ -335,6 +335,9 @@ Views.treinos = {
     if (del) del.onclick = async () => { if (await UI.confirm(`Remover "${e.name}"?`)) { w.exercises = w.exercises.filter(x => x.id !== e.id); Store.save(); sh.close(); App.render(); } };
   },
 
+  /* "22,5 kg" -> "22,5" for the load field */
+  kg(v) { const m = String(v || '').match(/\d+(?:[.,]\d+)?/); return m ? m[0].replace('.', ',') : ''; },
+
   /* ExerciseDB is in English: translate the common Portuguese gym words before searching */
   toEnglish(v) {
     let t = String(v || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
@@ -422,7 +425,10 @@ Views.treinos = {
         <div class="info-rows">
           <div class="ir"><span>Série</span><b>${Math.min(state.set + 1, e.sets)} de ${e.sets}</b></div>
           <div class="ir"><span>Repetições</span><b>${esc(e.reps || '—')}</b></div>
-          ${e.weight ? `<div class="ir"><span>Carga</span><b>${esc(e.weight)}</b></div>` : ''}
+          ${/min/i.test(e.reps || '') ? '' : `<div class="ir load"><span>Carga</span><div class="stepper">
+            <button class="icon-btn plain sm" data-ld="-1" aria-label="Diminuir 1 kg">${icon('minus', 'sm')}</button>
+            <label><input id="ld-v" inputmode="decimal" value="${esc(this.kg(e.weight))}" placeholder="0" aria-label="Carga em kg"><span>kg</span></label>
+            <button class="icon-btn plain sm" data-ld="1" aria-label="Aumentar 1 kg">${icon('plus', 'sm')}</button></div></div>`}
           ${+e.rest ? `<div class="ir"><span>Descanso</span><b>${e.rest < 60 ? e.rest + ' s' : (e.rest / 60).toString().replace('.', ',') + ' min'}</b></div>` : ''}
           ${e.notes ? `<div class="ir"><span>Dica</span><b class="long">${esc(e.notes)}</b></div>` : ''}
         </div>
@@ -440,6 +446,21 @@ Views.treinos = {
           <div class="list">${w.exercises.map((x, k) => `<button class="row click ${k === state.i ? 'on' : ''}" data-k="${k}" style="text-align:left"><span class="grow">${k + 1}. ${esc(x.name)}</span><span class="num" style="font-size:13px;opacity:.7">${x.sets}×${esc(x.reps)}</span></button>`).join('')}</div>`);
         $$('[data-k]', s2.el).forEach(b => b.onclick = () => { state.i = +b.dataset.k; state.set = 0; s2.close(); draw(); });
       };
+      /* Load can be changed mid-workout; it is saved on the exercise, so next time starts from it */
+      const ld = $('#ld-v', el);
+      if (ld) {
+        const setKg = v => {
+          const n = Math.max(0, Math.round(v * 2) / 2);
+          ld.value = n ? String(n).replace('.', ',') : '';
+          const real = Store.data.workouts.find(x => x.id === w.id), re = real && real.exercises.find(x => x.id === e.id);
+          e.weight = n ? `${ld.value} kg` : ''; if (re && re !== e) re.weight = e.weight;
+          Store.save();
+        };
+        const cur = () => parseFloat(ld.value.replace(',', '.')) || 0;
+        $$('[data-ld]', el).forEach(b => b.onclick = () => { setKg(cur() + +b.dataset.ld); Reminders.vibrate([15]); });
+        ld.onchange = () => setKg(cur());
+        ld.onkeydown = ev => { if (ev.key === 'Enter') ld.blur(); };
+      }
       $('[data-done]', el).onclick = () => {
         Reminders.vibrate([40]);
         state.set++;

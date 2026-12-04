@@ -31,7 +31,7 @@ function defaults() {
       defaultRemind: true,
       defaultReminders: [15],
       user: '',
-      water: { goal: 2500, cup: 250, remind: true, every: 90, from: '08:00', to: '21:00' },
+      water: { goal: 2500, cup: 500, remind: true, every: 90, from: '08:00', to: '21:00' },
       pomodoro: { focus: 25, short: 5, long: 15, every: 4, autoNext: false, notify: true },
       study: { examName: 'Vestibular UEMG', examDate: '', remind: true, remindAt: '19:00', dailyGoal: 20 },
       workout: { remind: false, days: [1, 3, 5], at: '18:00', weekGoal: 4 },
@@ -74,6 +74,8 @@ const Store = {
     let raw = null;
     try { raw = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { raw = null; }
     this.data = raw ? deepMerge(defaults(), raw) : seed(defaults());
+    // Water now goes up in 500 ml (the user's bottle) instead of 250 ml glasses; applied once
+    if (raw && !this.data.settings.water.bottle) { this.data.settings.water.cup = 500; this.data.settings.water.bottle = true; this.save(); }
     if (!raw) this.save();
     return this.data;
   },

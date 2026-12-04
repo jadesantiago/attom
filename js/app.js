@@ -12,6 +12,7 @@ const App = {
 
   init() {
     Store.load();
+    Views.dieta.seedPlan();
     this.applyTheme();
     window.addEventListener('hashchange', () => this.render(true));
     if (document.fonts) document.fonts.ready.then(() => UI.glideRefresh());

@@ -1,6 +1,29 @@
 /* ============ Dieta + Água ============ */
 const MEALS = ['Café da manhã', 'Lanche da manhã', 'Almoço', 'Lanche da tarde', 'Jantar', 'Ceia'];
 
+/* Ready-made days. Values per portion, rounded from TACO and labels. */
+const DIET_PLANS = [
+  { id: 'treino-manha', name: 'Dia de treino de manhã', desc: 'Café 1 h antes do treino, whey logo depois', items: [
+    ['Café da manhã', 'Banana', '1 média', 90, 1],
+    ['Café da manhã', 'Aveia em flocos', '30 g (3 col. sopa)', 115, 4],
+    ['Café da manhã', 'Ovos mexidos', '2 un', 155, 13],
+    ['Café da manhã', 'Café sem açúcar', '1 xícara', 5, 0],
+    ['Lanche da manhã', 'Whey protein com água (pós-treino)', '1 scoop (30 g)', 120, 24],
+    ['Lanche da manhã', 'Banana', '1 média', 90, 1],
+    ['Almoço', 'Arroz', '4 col. sopa (120 g)', 155, 3],
+    ['Almoço', 'Feijão', '1 concha (100 g)', 75, 5],
+    ['Almoço', 'Peito de frango grelhado', '120 g', 195, 38],
+    ['Almoço', 'Salada verde com azeite', 'à vontade + 1 col. chá', 45, 1],
+    ['Lanche da tarde', 'Pão integral', '2 fatias', 140, 6],
+    ['Lanche da tarde', 'Ovos cozidos', '2 un', 155, 13],
+    ['Lanche da tarde', 'Maçã ou mamão', '1 porção', 70, 0],
+    ['Jantar', 'Patinho moído', '100 g', 220, 36],
+    ['Jantar', 'Batata-doce cozida', '150 g', 115, 1],
+    ['Jantar', 'Legumes refogados', '1 prato raso', 60, 2],
+    ['Ceia', 'Iogurte natural', '1 pote (170 g)', 105, 6]
+  ] }
+];
+
 Views.dieta = {
   title: 'Dieta e água',
   sel: null,
@@ -9,6 +32,37 @@ Views.dieta = {
     const days = Store.data.diet.days;
     if (!days[iso]) days[iso] = { water: 0, meals: [] };
     return days[iso];
+  },
+
+  /* Puts a ready-made day on a date. Fixed ids per date, so applying it on two devices gives one copy. */
+  applyPlan(iso, plan) {
+    const day = this.day(iso);
+    plan.items.forEach(([meal, food, qty, kcal, prot], i) => {
+      const id = `${plan.id}-${iso}-${i}`;
+      if (!day.meals.some(m => m.id === id)) day.meals.push({ id, meal, food, qty, kcal, prot });
+    });
+    Store.save();
+  },
+
+  /* One-time: the plan the user asked for, on 4 Dec 2026, if that day is still empty */
+  seedPlan() {
+    const s = Store.data.settings.diet, iso = '2026-12-04';
+    if (s.seeded) return;
+    s.seeded = true;
+    const day = (Store.data.diet.days[iso] || {}).meals || [];
+    if (todayISO() <= iso && !day.length) this.applyPlan(iso, DIET_PLANS[0]); else Store.save();
+  },
+
+  pickPlan() {
+    const sh = UI.sheet(`<div class="sheet-head"><h2>Cardápios</h2><button class="icon-btn plain" data-close>${icon('x')}</button></div>
+      <div class="list">${DIET_PLANS.map(p => {
+        const k = p.items.reduce((a, x) => a + x[3], 0), g = p.items.reduce((a, x) => a + x[4], 0);
+        return `<button class="row click" data-p="${p.id}" style="text-align:left"><span class="grow"><span class="title">${esc(p.name)}</span><br><span class="muted small">${esc(p.desc)}</span></span><span class="muted small num">${fmtNum(k)} kcal · ${g} g prot</span></button>`;
+      }).join('')}</div>`);
+    $$('[data-p]', sh.el).forEach(b => b.onclick = () => {
+      this.applyPlan(this.sel, DIET_PLANS.find(p => p.id === b.dataset.p));
+      sh.close(); App.render(); UI.toast(`Cardápio adicionado em ${fmtDate(this.sel).toLowerCase()}`);
+    });
   },
 
   addWater(ml) {
@@ -41,9 +95,9 @@ Views.dieta = {
               <div style="flex:1">
                 <div class="lbl">Água ${this.sel === t ? 'hoje' : ''}</div>
                 <div class="figure">${fmtL(day.water, false)}<span class="unit"> / ${fmtL(w.goal)}</span></div>
-                <div class="muted small">${Math.max(0, Math.ceil((w.goal - (day.water || 0)) / w.cup))} copos de ${w.cup} ml para a meta</div>
+                <div class="muted small">${(day.water || 0) >= w.goal ? 'Meta do dia concluída' : `Faltam ${Math.ceil((w.goal - (day.water || 0)) / w.cup)} × ${w.cup} ml`}</div>
                 <div class="flex wrap mt-s">
-                  ${[w.cup, 500].filter((v, i, a) => a.indexOf(v) === i).map(v => `<button class="btn sm primary" data-w="${v}">+${v} ml</button>`).join('')}
+                  <button class="btn sm primary" data-w="${w.cup}">+${w.cup} ml</button>
                   <button class="btn sm" data-w="-${w.cup}" aria-label="Desfazer">−${w.cup}</button>
                 </div>
               </div>
@@ -58,7 +112,7 @@ Views.dieta = {
             <div class="card"><div class="flex between"><span class="lbl">Calorias</span>${UI.ring(kcal / s.diet.kcal, 34, 4)}</div><div class="figure">${fmtNum(kcal)}<span class="unit"> / ${fmtNum(s.diet.kcal)} kcal</span></div></div>
             <div class="card"><div class="flex between"><span class="lbl">Proteína</span>${UI.ring(prot / s.diet.prot, 34, 4, 'var(--accent)')}</div><div class="figure">${fmtNum(prot)}<span class="unit"> / ${fmtNum(s.diet.prot)} g</span></div></div>
           </div>
-          <div class="h2">Refeições <span class="flex"><button class="btn sm ghost" id="dt-copy" title="Copiar refeições do dia anterior">${icon('repeat', 'sm')} Repetir ontem</button><button class="btn sm" id="dt-add">${icon('plus', 'sm')} Alimento</button></span></div>
+          <div class="h2">Refeições <span class="flex"><button class="btn sm ghost" id="dt-plan">${icon('list', 'sm')} Cardápio</button><button class="btn sm ghost" id="dt-copy" title="Copiar refeições do dia anterior">${icon('repeat', 'sm')} Repetir ontem</button><button class="btn sm" id="dt-add">${icon('plus', 'sm')} Alimento</button></span></div>
           ${day.meals.length ? MEALS.filter(m => day.meals.some(x => x.meal === m)).map(m => {
             const items = day.meals.filter(x => x.meal === m);
             return `<div class="section-label">${m}<span class="num" style="margin-left:auto">${fmtNum(items.reduce((a, x) => a + (+x.kcal || 0), 0))} kcal</span></div>
@@ -77,6 +131,7 @@ Views.dieta = {
     });
     $('[name=wrem]', el).onchange = e => { w.remind = e.target.checked; Store.save(); if (w.remind) Reminders.ensurePermission(); App.render(); };
     $('#dt-add', el).onclick = () => this.editMeal(null);
+    $('#dt-plan', el).onclick = () => this.pickPlan();
     $$('[data-m]', el).forEach(r => r.onclick = () => this.editMeal(day.meals.find(x => x.id === r.dataset.m)));
     $('#dt-copy', el).onclick = () => {
       const prev = (d.diet.days[addDays(this.sel, -1)] || {}).meals || [];
@@ -88,11 +143,11 @@ Views.dieta = {
         <div class="fields-2"><div class="field"><label>Calorias (kcal)</label><input class="input" type="number" name="kcal" value="${s.diet.kcal}"></div>
         <div class="field"><label>Proteína (g)</label><input class="input" type="number" name="prot" value="${s.diet.prot}"></div></div>
         <div class="fields-2"><div class="field"><label>Água (ml)</label><input class="input" type="number" name="goal" value="${w.goal}"></div>
-        <div class="field"><label>Tamanho do copo (ml)</label><input class="input" type="number" name="cup" value="${w.cup}"></div></div>
+        <div class="field"><label>Garrafa ou copo (ml)</label><input class="input" type="number" name="cup" value="${w.cup}"></div></div>
         <div class="sheet-foot"><button class="btn primary" data-s>Salvar</button></div>`);
       $('[data-s]', sh.el).onclick = () => {
         const f = UI.form(sh.el);
-        s.diet.kcal = f.kcal || 2000; s.diet.prot = f.prot || 100; w.goal = f.goal || 2000; w.cup = f.cup || 250;
+        s.diet.kcal = f.kcal || 2000; s.diet.prot = f.prot || 100; w.goal = f.goal || 2000; w.cup = f.cup || 500;
         Store.save(); sh.close(); App.render();
       };
     };
