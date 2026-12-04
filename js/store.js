@@ -113,11 +113,6 @@ function seed(d) {
   d.topics.push({ id: uid(), subject: 'Matemática', title: 'Funções do 1º grau', created: t, stage: 0, next: t, history: [], notes: '', items: [
     { id: uid(), t: 'Coeficiente angular e linear', done: true }, { id: uid(), t: 'Gráfico e raiz', done: false }
   ] });
-  d.workouts.push({ id: uid(), name: 'Treino A · Pernas', exercises: [
-    { id: uid(), name: 'Agachamento livre', gif: '', sets: 4, reps: '10', weight: '', rest: 90 },
-    { id: uid(), name: 'Leg press', gif: '', sets: 4, reps: '12', weight: '', rest: 75 },
-    { id: uid(), name: 'Cadeira extensora', gif: '', sets: 3, reps: '15', weight: '', rest: 60 }
-  ]});
   d.shopping.push(
     { id: uid(), name: 'Banana', qty: '1 dúzia', cat: 'hortifruti', done: false },
     { id: uid(), name: 'Ovos', qty: '30', cat: 'mercearia', done: false },

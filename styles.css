@@ -203,7 +203,7 @@ button.chip:hover { background: var(--card-2); }
 .chip.on { background: var(--ink); color: var(--on-ink); }
 .chip.on svg { color: var(--on-ink); }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; }
-.chips.scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
+.chips.scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-left: -16px; margin-right: -16px; padding: 4px 16px; }
 .chips.scroll::-webkit-scrollbar { display: none; }
 
 .pill { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: var(--r-sm); background: var(--surface); color: var(--muted); font-size: 12px; font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -455,7 +455,7 @@ button.chip:hover { background: var(--card-2); }
 .mgrid button { position: relative; aspect-ratio: 1; max-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 50%; font-size: 14px; color: var(--ink-2); margin: 0 auto; width: 100%; max-width: 52px; font-variant-numeric: tabular-nums; transition: background-color .14s var(--ease); }
 .mgrid button.out { color: var(--faint); }
 .mgrid button.today { color: var(--ink); font-weight: 600; }
-.mgrid button.today::before { content: ""; position: absolute; top: 6px; left: 50%; margin-left: -3px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.mgrid button.today::before { content: ""; position: absolute; top: 9px; left: 50%; margin-left: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 .mgrid button.sel { background: var(--ink); color: var(--on-ink); }
 .mgrid button:hover:not(.sel) { background: var(--card); }
 .mgrid .ds { display: flex; gap: 2px; height: 4px; }
@@ -561,9 +561,17 @@ button.chip:hover { background: var(--card-2); }
 .player h2 { text-align: center; margin: 4px 0 0; font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
 .gif { width: 100%; max-width: 360px; aspect-ratio: 1; margin: 0 auto; border-radius: var(--r-lg); background: var(--surface); overflow: hidden; display: grid; place-items: center; color: var(--faint); }
 .gif img { width: 100%; height: 100%; object-fit: contain; }
+.ex-found { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; margin-top: 8px; max-height: 248px; overflow-y: auto; scrollbar-width: none; }
+.ex-found::-webkit-scrollbar { display: none; }
+.ex-found .muted { grid-column: 1 / -1; margin: 4px 0; }
+.ex-pick { aspect-ratio: 1; border-radius: var(--r-sm); overflow: hidden; background: #fff; outline: 2px solid transparent; outline-offset: 2px; transition: outline-color .14s var(--ease), transform .2s var(--spring); }
+.ex-pick img { width: 100%; height: 100%; object-fit: cover; }
+.ex-pick:active { transform: scale(.94); }
+.ex-pick.on { outline-color: var(--ink); }
 .info-rows { display: flex; flex-direction: column; gap: 4px; }
-.info-rows .ir { display: flex; justify-content: space-between; align-items: center; background: var(--card); border-radius: 12px; padding: 12px 16px; font-size: 14px; }
-.info-rows .ir span { color: var(--muted); }
+.info-rows .ir { display: flex; justify-content: space-between; align-items: center; gap: 16px; background: var(--card); border-radius: 12px; padding: 12px 16px; font-size: 14px; }
+.info-rows .ir span { color: var(--muted); flex: none; }
+.info-rows .ir b.long { font-weight: 500; text-align: right; line-height: 1.4; }
 .info-rows .ir b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .player-foot { display: flex; gap: 8px; align-items: center; margin-top: auto; }
 .player-foot .btn.primary { flex: 1; height: 52px; }
@@ -586,7 +594,6 @@ button.chip:hover { background: var(--card-2); }
 .shop-item .emo { width: 44px; height: 44px; border-radius: 50%; background: var(--surface); display: grid; place-items: center; flex: none; color: var(--muted); }
 .shop-item .grow { flex: 1; min-width: 0; }
 .shop-item .nm { font-weight: 500; }
-.shop-item .ct { font-size: 13px; color: var(--muted); }
 .shop-item .qty { min-width: 44px; height: 44px; padding: 0 12px; border-radius: 999px; background: var(--surface); display: grid; place-items: center; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .shop-item.done { opacity: .5; }
 .shop-item.done .nm { text-decoration: line-through; }
@@ -638,8 +645,6 @@ button.chip:hover { background: var(--card-2); }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
 /* ============ Shopping: icon-only category picker ============ */
-.cat-name { color: var(--ink); }
-.cat-name:not(:empty)::before { content: "· "; color: var(--muted); }
 .chips.icons { gap: 4px; }
 .chip.icon-chip { width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 12px; }
 .chip.icon-chip svg { width: 20px; height: 20px; }

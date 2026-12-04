@@ -19,7 +19,6 @@ Views.compras = {
   title: 'Compras',
   render(el) {
     const d = Store.data, open = d.shopping.filter(x => !x.done), done = d.shopping.filter(x => x.done);
-    const groups = Object.keys(SHOP_CATS).map(k => [k, open.filter(x => x.cat === k)]).filter(([, l]) => l.length);
     el.innerHTML = `
       ${UI.head('Compras', `${open.length} ${open.length === 1 ? 'item' : 'itens'} para comprar`,
         `<button class="icon-btn" id="s-share" aria-label="Compartilhar lista">${icon('share')}</button>`)}
@@ -28,8 +27,7 @@ Views.compras = {
         <button class="btn primary" type="submit" aria-label="Adicionar">${icon('plus', 'sm')}</button>
       </form>
       <div style="max-width:720px">
-      ${groups.length ? groups.map(([k, l]) => `<div class="section-label"><span>${SHOP_CATS[k][0]}</span></div>
-        <div class="list">${l.map(x => this.item(x)).join('')}</div>`).join('') : UI.empty('Lista vazia', 'Digite acima para adicionar. A categoria é escolhida sozinha.')}
+      ${open.length ? `<div class="list">${open.map(x => this.item(x)).join('')}</div>` : UI.empty('Lista vazia', 'Digite acima para adicionar. O ícone é escolhido sozinho.')}
       ${done.length ? `<div class="h2">No carrinho <button class="btn sm ghost" id="s-clear">${icon('trash', 'sm')} Limpar</button></div><div class="list">${done.map(x => this.item(x)).join('')}</div>` : ''}
       </div>`;
 
@@ -63,7 +61,7 @@ Views.compras = {
   item(x) {
     return `<div class="shop-item ${x.done ? 'done' : ''}" data-tog="${x.id}" role="button">
       <div class="emo">${icon(SHOP_CATS[x.cat] ? SHOP_CATS[x.cat][1] : 'bag')}</div>
-      <div class="grow"><div class="nm">${esc(x.name)}</div><div class="ct">${SHOP_CATS[x.cat] ? SHOP_CATS[x.cat][0] : ''}</div></div>
+      <div class="grow"><div class="nm">${esc(x.name)}</div></div>
       ${x.qty ? `<div class="qty">${esc(x.qty)}</div>` : ''}
       <button class="icon-btn plain sm" data-ed="${x.id}" aria-label="Editar">${icon('more', 'sm')}</button></div>`;
   },
@@ -74,12 +72,11 @@ Views.compras = {
     const sh = UI.sheet(`<div class="sheet-head"><h2>${isNew ? 'Novo item' : 'Item'}</h2><button class="icon-btn plain" data-close>${icon('x')}</button></div>
       <div class="fields-2"><div class="field"><label>Item</label><input class="input" name="name" value="${esc(x.name)}"></div>
       <div class="field"><label>Quantidade</label><input class="input" name="qty" value="${esc(x.qty)}"></div></div>
-      <div class="field"><label>Categoria <span class="cat-name" id="cat-name">${SHOP_CATS[x.cat] ? SHOP_CATS[x.cat][0] : ''}</span></label>
-        <div class="chips icons" data-chips="cat" data-glide role="radiogroup" aria-label="Categoria">${Object.entries(SHOP_CATS).map(([k, [l, e]]) => `<button type="button" class="chip icon-chip ${x.cat === k ? 'on' : ''}" data-val="${k}" title="${l}" aria-label="${l}" role="radio" aria-checked="${x.cat === k}">${icon(e)}</button>`).join('')}</div></div>
+      <div class="field"><label>Ícone</label>
+        <div class="chips icons" data-chips="cat" data-glide role="radiogroup" aria-label="Ícone">${Object.entries(SHOP_CATS).map(([k, [l, e]]) => `<button type="button" class="chip icon-chip ${x.cat === k ? 'on' : ''}" data-val="${k}" title="${l}" aria-label="${l}" role="radio" aria-checked="${x.cat === k}">${icon(e)}</button>`).join('')}</div></div>
       <div class="sheet-foot">${!isNew ? `<button class="btn danger" data-del>${icon('trash', 'sm')}</button>` : ''}<button class="btn primary" data-s>Salvar</button></div>`);
     UI.bindChips(sh.el, 'cat');
     $$('[data-chips="cat"] .chip', sh.el).forEach(c => c.addEventListener('click', () => {
-      $('#cat-name', sh.el).textContent = c.title;
       $$('[data-chips="cat"] .chip', sh.el).forEach(y => y.setAttribute('aria-checked', y === c));
     }));
     $('[data-s]', sh.el).onclick = () => {

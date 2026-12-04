@@ -1,4 +1,45 @@
 /* ============ Treinos: workouts, exercises with GIF, rest timer, day tracker ============ */
+
+/* Demonstrations come from ExerciseDB (free, open API, no key). */
+const EXDB = 'https://oss.exercisedb.dev/api/v1/exercises';
+const exGif = id => `https://static.exercisedb.dev/media/${id}.gif`;
+
+/* Plano A/B/C/D: bilateral, basic lifts, D is cardio under 1h.
+   Fixed ids so two devices that create it at once merge into one copy. */
+const PLAN_VERSION = 1;
+const PLAN = [
+  { id: 'plan-a', name: 'Treino A · Quadríceps e glúteos', ex: [
+    ['Agachamento livre', 'qXTaZnJ', 4, '8-10', 120, 'Desça até a coxa passar da paralela, tronco firme'],
+    ['Leg press 45°', '10Z2DXU', 4, '10-12', 90, 'Pés na largura do quadril, não tire o quadril do banco'],
+    ['Cadeira extensora', 'my33uHU', 3, '12-15', 60, 'Segure 1 s no alto'],
+    ['Elevação pélvica com barra', 'qKBpF7I', 4, '10-12', 90, 'Queixo para baixo, aperte o glúteo no topo'],
+    ['Panturrilha em pé', 'ykUOVze', 4, '12-15', 60, 'Amplitude total, pausa embaixo'],
+    ['Abdominal na máquina', 'eXFXCY0', 3, '15', 45, '']
+  ] },
+  { id: 'plan-b', name: 'Treino B · Superiores', ex: [
+    ['Desenvolvimento com halteres', 'znQUdHY', 4, '8-10', 90, 'Sentada, encosto quase reto'],
+    ['Puxada frontal', 'RVwzP10', 4, '10-12', 90, 'Puxe a barra até o peito, cotovelos para baixo'],
+    ['Remada sentada na polia', 'fUBheHs', 3, '10-12', 90, 'Peito aberto, junte as escápulas'],
+    ['Elevação lateral', 'DsgkuIt', 4, '12-15', 60, 'Carga leve, suba até a linha do ombro'],
+    ['Supino reto com halteres', 'SpYC0Kp', 3, '10-12', 90, ''],
+    ['Rosca direta com barra', '25GPyDY', 3, '10-12', 60, 'Sem balançar o tronco'],
+    ['Tríceps na polia com corda', 'dU605di', 3, '12', 60, 'Cotovelos colados ao corpo']
+  ] },
+  { id: 'plan-c', name: 'Treino C · Posteriores e glúteos', ex: [
+    ['Levantamento terra romeno', 'wQ2c4XD', 4, '8-10', 120, 'Joelhos levemente flexionados, barra rente às pernas'],
+    ['Mesa flexora', '17lJ1kr', 4, '10-12', 75, ''],
+    ['Leg press com pés altos', 'tj41Nu6', 3, '10-12', 90, 'Pés no alto e afastados para puxar mais glúteo'],
+    ['Cadeira abdutora', 'CHpahtl', 3, '15', 60, ''],
+    ['Panturrilha sentada', 'bOOdeyc', 4, '15', 45, ''],
+    ['Prancha', 'VBAWRPG', 3, '40 s', 45, 'Sem carga, corpo alinhado']
+  ] },
+  { id: 'plan-d', name: 'Treino D · Cardio', ex: [
+    ['Esteira: aquecimento', 'rjiM4L3', 1, '10 min', 0, 'Caminhada leve, 5 km/h'],
+    ['Escada', 'j9Q5crt', 1, '20 min', 0, 'Ritmo em que dá para falar frases curtas, sem apoiar o peso no corrimão'],
+    ['Esteira inclinada', 'rjiM4L3', 1, '25 min', 0, 'Inclinação 8 a 12%, 5 a 6 km/h, sem segurar no corrimão']
+  ] }
+];
+
 Views.treinos = {
   title: 'Treinos',
   month: null,
@@ -12,6 +53,7 @@ Views.treinos = {
   },
 
   render(el, params) {
+    this.ensurePlan();
     if (params[0]) return this.detail(el, params[0]);
     const d = Store.data, t = todayISO(), s = d.settings.workout;
     if (!this.month) this.month = t.slice(0, 7);
@@ -49,7 +91,7 @@ Views.treinos = {
             return `<div class="ex-row" data-w="${w.id}">
               <div class="thumb">${w.exercises.find(e => e.gif) ? this.img(w.exercises.find(e => e.gif).gif) : icon('dumbbell', 'lg')}</div>
               <div class="grow" style="flex:1;min-width:0"><div class="nm" style="font-weight:500">${esc(w.name)}</div>
-                <div class="muted" style="font-size:13px">${w.exercises.length} exercícios · ${sets} séries${last ? ` · último ${relDay(last.date).toLowerCase()}` : ''}</div></div>
+                <div class="muted" style="font-size:13px">${w.exercises.length} exercícios · ~${Math.round(w.exercises.reduce((a, e) => a + this.mins(e), 0))} min${last ? ` · último ${relDay(last.date).toLowerCase()}` : ''}</div></div>
               <button class="icon-btn plain sm" data-ctx-more aria-label="Mais ações">${icon('more', 'sm')}</button>
               <button class="icon-btn" data-play="${w.id}" aria-label="Começar">${icon('play', 'sm')}</button></div>`;
           }).join('')}</div>` : UI.empty('Nenhum treino', 'Crie seus treinos com exercícios, séries e descanso.')}
@@ -72,6 +114,28 @@ Views.treinos = {
     $$('[data-play]', el).forEach(b => b.onclick = () => this.play(d.workouts.find(w => w.id === b.dataset.play)));
     $$('[data-w]', el).forEach(r => Ctx.bind(r, () => this.workoutMenu(d.workouts.find(w => w.id === r.dataset.w)), 'Ações do treino'));
     $$('.heat [data-day]', el).forEach(c => Ctx.bind(c, () => this.dayMenu(c.dataset.day), 'Ações do dia'));
+  },
+
+  /* Adds the A/B/C/D plan once. The starter workout from the first launch goes if it was never touched. */
+  ensurePlan() {
+    const d = Store.data, ws = d.settings.workout;
+    if ((ws.plan || 0) >= PLAN_VERSION) return;
+    Store.set(dd => {
+      dd.workouts = dd.workouts.filter(w => !(w.name === 'Treino A · Pernas' && w.exercises.length === 3 && w.exercises.every(e => !e.gif)
+        && !dd.workoutLog.some(l => l.workoutId === w.id)));
+      const plan = PLAN.filter(p => !dd.workouts.some(w => w.id === p.id)).map(p => ({
+        id: p.id, name: p.name,
+        exercises: p.ex.map(([name, gid, sets, reps, rest, notes], i) => ({ id: `${p.id}-${i}`, name, gif: exGif(gid), sets, reps, weight: '', rest, notes }))
+      }));
+      dd.workouts.unshift(...plan);
+      dd.settings.workout.plan = PLAN_VERSION;
+    });
+  },
+
+  /* Minutes for one exercise: timed ones ("20 min") count their time, the rest ~45 s per set plus rest */
+  mins(e) {
+    const m = String(e.reps || '').match(/^(\d+)\s*min/i);
+    return m ? (+e.sets || 1) * +m[1] : (+e.sets || 0) * (45 + (+e.rest || 0)) / 60;
   },
 
   /* ---------- Context menus ---------- */
@@ -157,7 +221,7 @@ Views.treinos = {
     const d = Store.data, w = d.workouts.find(x => x.id === id);
     if (!w) { el.innerHTML = UI.empty('Treino não encontrado', ''); return; }
     const sets = w.exercises.reduce((a, e) => a + (+e.sets || 0), 0);
-    const est = Math.round(w.exercises.reduce((a, e) => a + (+e.sets || 0) * (45 + (+e.rest || 0)), 0) / 60);
+    const est = Math.round(w.exercises.reduce((a, e) => a + this.mins(e), 0));
     const logs = d.workoutLog.filter(l => l.workoutId === w.id).length;
     el.innerHTML = `
       <button class="btn ghost sm mb" onclick="App.go('treinos')">${icon('left', 'sm')} Treinos</button>
@@ -171,7 +235,7 @@ Views.treinos = {
       ${w.exercises.length ? `<div class="list">${w.exercises.map((e, i) => `<div class="ex-row" data-ex="${e.id}">
         <div class="thumb">${e.gif ? this.img(e.gif) : icon('image')}</div>
         <div style="flex:1;min-width:0"><div class="nm">${esc(e.name)}</div>
-          <div class="muted" style="font-size:13px">${e.sets} × ${esc(e.reps)}${e.weight ? ` · ${esc(e.weight)}` : ''} · descanso ${e.rest}s</div></div>
+          <div class="muted" style="font-size:13px">${e.sets} × ${esc(e.reps)}${e.weight ? ` · ${esc(e.weight)}` : ''}${+e.rest ? ` · descanso ${e.rest}s` : ''}</div></div>
         <button class="icon-btn plain sm" data-ctx-more aria-label="Mais ações">${icon('more', 'sm')}</button></div>`).join('')}</div>` : UI.empty('Sem exercícios', 'Adicione exercícios com GIF, séries, repetições e descanso.')}`;
 
     $('#wd-play', el).onclick = () => this.play(w);
@@ -203,9 +267,11 @@ Views.treinos = {
     e = e ? { ...e } : { id: uid(), name: '', gif: '', sets: 3, reps: '12', weight: '', rest: 60, notes: '' };
     const sh = UI.sheet(`<div class="sheet-head"><h2>${isNew ? 'Novo exercício' : 'Exercício'}</h2><button class="icon-btn plain" data-close>${icon('x')}</button></div>
       <div class="field"><label>Nome</label><input class="input" name="name" value="${esc(e.name)}" placeholder="Supino reto"></div>
-      <div class="field"><label>GIF do movimento</label>
+      <div class="field"><label>Demonstração</label>
         <div class="gif" id="ex-prev" style="max-width:180px;margin:0 0 8px">${e.gif ? this.img(e.gif) : icon('image', 'lg')}</div>
-        <div class="input-row"><input class="input" name="gifurl" value="${e.gif && !e.gif.startsWith('idb:') ? esc(e.gif) : ''}" placeholder="Cole o link de um GIF"><button class="btn" type="button" id="ex-up" title="Enviar do aparelho">${icon('upload', 'sm')}</button></div></div>
+        <div class="input-row"><input class="input" id="ex-q" placeholder="Buscar GIF: agachamento, remada…" autocomplete="off"><button class="btn" type="button" id="ex-find">${icon('search', 'sm')} Buscar</button></div>
+        <div class="ex-found" id="ex-found" hidden></div>
+        <div class="input-row mt-s"><input class="input" name="gifurl" value="${e.gif && !e.gif.startsWith('idb:') ? esc(e.gif) : ''}" placeholder="Ou cole o link de um GIF"><button class="btn" type="button" id="ex-up" title="Enviar do aparelho" aria-label="Enviar do aparelho">${icon('upload', 'sm')}</button></div></div>
       <div class="fields-3">
         <div class="field"><label>Séries</label><input class="input" type="number" min="1" name="sets" value="${e.sets}"></div>
         <div class="field"><label>Repetições</label><input class="input" name="reps" value="${esc(e.reps)}" placeholder="10-12"></div>
@@ -221,6 +287,25 @@ Views.treinos = {
     UI.bindChips(el, 'rest');
     $$('[data-chips=rest] .chip', el).forEach(c => c.addEventListener('click', () => $('[name=rest]', el).value = c.dataset.val));
     $('[name=gifurl]', el).oninput = ev => { const v = ev.target.value.trim(); uploaded = ''; $('#ex-prev', el).innerHTML = v ? `<img src="${esc(v)}" alt="">` : icon('image', 'lg'); };
+    const q = $('#ex-q', el), found = $('#ex-found', el);
+    const find = async () => {
+      const term = this.toEnglish(q.value || $('[name=name]', el).value); if (!term) { q.focus(); return; }
+      found.hidden = false; found.innerHTML = '<p class="muted small">Buscando…</p>';
+      try {
+        const r = await fetch(`${EXDB}/search?search=${encodeURIComponent(term)}&limit=12`);
+        if (!r.ok) throw new Error(r.status);
+        const list = (await r.json()).data || [];
+        found.innerHTML = list.length ? list.map(x => `<button type="button" class="ex-pick" data-gif="${esc(x.gifUrl)}" title="${esc(x.name)}" aria-label="${esc(x.name)}"><img src="${esc(x.gifUrl)}" alt="" loading="lazy" onerror="this.parentNode.remove()"></button>`).join('')
+          : '<p class="muted small">Nada encontrado. Tente outro nome, em português ou inglês.</p>';
+        $$('.ex-pick', found).forEach(b => b.onclick = () => {
+          $('[name=gifurl]', el).value = b.dataset.gif; uploaded = '';
+          $('#ex-prev', el).innerHTML = `<img src="${esc(b.dataset.gif)}" alt="">`;
+          $$('.ex-pick', found).forEach(y => y.classList.toggle('on', y === b));
+        });
+      } catch (err) { found.innerHTML = '<p class="muted small">Não consegui buscar agora. Tente de novo em alguns segundos.</p>'; }
+    };
+    $('#ex-find', el).onclick = find;
+    q.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); find(); } };
     $('#ex-up', el).onclick = async () => {
       const f = await UI.pickFile('image/*,.gif'); if (!f) return;
       uploaded = await Media.put(f); $('[name=gifurl]', el).value = '';
@@ -234,6 +319,23 @@ Views.treinos = {
     };
     const del = $('[data-del]', el);
     if (del) del.onclick = async () => { if (await UI.confirm(`Remover "${e.name}"?`)) { w.exercises = w.exercises.filter(x => x.id !== e.id); Store.save(); sh.close(); App.render(); } };
+  },
+
+  /* ExerciseDB is in English: translate the common Portuguese gym words before searching */
+  toEnglish(v) {
+    let t = String(v || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+    const words = [
+      [/agachamento( livre)?/, 'squat'], [/leg ?press/, 'leg press'], [/(cadeira )?extensora/, 'leg extension'],
+      [/(mesa |cadeira )?flexora/, 'leg curl'], [/(cadeira )?abdutora/, 'hip abduction'], [/(cadeira )?adutora/, 'hip adduction'],
+      [/elevacao pelvica|hip thrust/, 'glute bridge'], [/terra romeno|stiff/, 'romanian deadlift'], [/levantamento terra/, 'deadlift'],
+      [/panturrilha/, 'calf raise'], [/desenvolvimento/, 'shoulder press'], [/elevacao lateral/, 'lateral raise'],
+      [/elevacao frontal/, 'front raise'], [/puxada/, 'pulldown'], [/remada/, 'row'], [/supino/, 'bench press'],
+      [/rosca/, 'curl'], [/triceps/, 'triceps'], [/abdominal/, 'crunch'], [/prancha/, 'plank'], [/esteira/, 'treadmill'],
+      [/escada/, 'stepmill'], [/bicicleta|bike/, 'stationary bike'], [/eliptico/, 'elliptical'], [/barra fixa/, 'pull-up'],
+      [/flexao/, 'push-up'], [/crucifixo/, 'fly'], [/encolhimento/, 'shrug']
+    ];
+    for (const [r, en] of words) if (r.test(t)) return en;
+    return t;
   },
 
   /* ---------- Workout player ---------- */
@@ -307,8 +409,8 @@ Views.treinos = {
           <div class="ir"><span>Série</span><b>${Math.min(state.set + 1, e.sets)} de ${e.sets}</b></div>
           <div class="ir"><span>Repetições</span><b>${esc(e.reps || '—')}</b></div>
           ${e.weight ? `<div class="ir"><span>Carga</span><b>${esc(e.weight)}</b></div>` : ''}
-          <div class="ir"><span>Descanso</span><b>${e.rest < 60 ? e.rest + ' s' : (e.rest / 60).toString().replace('.', ',') + ' min'}</b></div>
-          ${e.notes ? `<div class="ir"><span>Obs.</span><b>${esc(e.notes)}</b></div>` : ''}
+          ${+e.rest ? `<div class="ir"><span>Descanso</span><b>${e.rest < 60 ? e.rest + ' s' : (e.rest / 60).toString().replace('.', ',') + ' min'}</b></div>` : ''}
+          ${e.notes ? `<div class="ir"><span>Dica</span><b class="long">${esc(e.notes)}</b></div>` : ''}
         </div>
         <div class="player-foot">
           <button class="icon-btn" data-prev aria-label="Anterior" style="width:54px;height:54px" ${state.i === 0 ? 'disabled' : ''}>${icon('left')}</button>

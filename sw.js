@@ -1,5 +1,6 @@
 /* Attom service worker: offline cache + notification clicks */
-const CACHE = 'attom-v8';
+const CACHE = 'attom-v9';
+const GIFS = 'attom-gifs'; // exercise demonstrations, kept across app updates so they work offline at the gym
 const SHELL = [
   './', './index.html', './styles.css', './manifest.webmanifest',
   './js/icons.js', './js/store.js', './js/ui.js', './js/reminders.js', './js/sync.js', './js/app.js',
@@ -15,7 +16,7 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil(
-    caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+    caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== GIFS).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -34,6 +35,16 @@ self.addEventListener('fetch', e => {
         caches.open(CACHE).then(c => c.put(req, copy));
         return res;
       }).catch(() => caches.match(req).then(r => r || caches.match('./index.html')))
+    );
+    return;
+  }
+  // Exercise GIFs: cache first.
+  if (url.host === 'static.exercisedb.dev') {
+    e.respondWith(
+      caches.open(GIFS).then(c => c.match(req).then(hit => hit || fetch(req).then(res => {
+        if (res.ok || res.type === 'opaque') c.put(req, res.clone());
+        return res;
+      })))
     );
     return;
   }
