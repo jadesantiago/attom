@@ -24,6 +24,7 @@ const PushKeys = {
 
 const Push = {
   state: null,     // { endpoint, sched: { key: { id, at, h } } }
+  lastError: '',
   cfg: null,
   active: false,   // true once this device has reminders scheduled on the server
   busy: false, lastRun: 0, dirty: false, timer: null,
@@ -71,9 +72,30 @@ const Push = {
     let sub = await reg.pushManager.getSubscription();
     if (!sub) {
       const raw = atob(publicKey.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - publicKey.length % 4) % 4));
-      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(raw, c => c.charCodeAt(0)) });
+      const opts = { userVisibleOnly: true, applicationServerKey: Uint8Array.from(raw, c => c.charCodeAt(0)) };
+      try { sub = await reg.pushManager.subscribe(opts); }
+      catch (e) {
+        // The browser's push service sometimes fails once (or holds a stale registration): retry clean
+        await new Promise(r => setTimeout(r, 1200));
+        const stale = await reg.pushManager.getSubscription(); if (stale) await stale.unsubscribe().catch(() => {});
+        try { sub = await reg.pushManager.subscribe(opts); }
+        catch (e2) { this.lastError = this.explain(e2); throw new Error(this.lastError); }
+      }
     }
+    this.lastError = '';
     return sub;
+  },
+
+  /* Plain-language reason when the browser itself refuses to register for push */
+  explain(e) {
+    const m = String(e && e.message || e);
+    const brave = navigator.brave !== undefined;
+    if (/push service error|registration failed/i.test(m)) {
+      if (brave) return 'o Brave vem com o push desligado. Ative em brave://settings/privacy › "Usar serviços do Google para mensagens push" e reabra o navegador.';
+      return 'o navegador não conseguiu falar com o serviço de push do Google. Isso acontece com VPN, firewall, bloqueador de anúncios no nível da rede, Brave, ou celular sem serviços do Google. Desligue a VPN/bloqueador e tente de novo; se continuar, use o Chrome.';
+    }
+    if (/denied|permission/i.test(m)) return 'as notificações estão bloqueadas para o Attom.';
+    return m;
   },
 
   async seal(obj) {

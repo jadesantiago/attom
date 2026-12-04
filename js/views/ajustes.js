@@ -17,7 +17,7 @@ Views.ajustes = {
     if (!cfg.configured) return say('Falta ativar o agendador no servidor (Upstash QStash)');
     await Push.sync(true);
     const n = Object.values(Push.state.sched).filter(v => v.at > Date.now()).length;
-    say(Push.active ? `Ativo · ${n} ${n === 1 ? 'lembrete agendado' : 'lembretes agendados'} para as próximas 48 h` : 'Não consegui agendar agora. Tente de novo mais tarde.');
+    say(Push.active ? `Ativo · ${n} ${n === 1 ? 'lembrete agendado' : 'lembretes agendados'} para as próximas 48 h` : Push.lastError ? 'Não funciona neste navegador: ' + Push.lastError : 'Não consegui agendar agora. Tente de novo mais tarde.');
   },
 
   async pushTest(el) {
