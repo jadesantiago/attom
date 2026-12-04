@@ -37,8 +37,14 @@ export default async function handler(req, res) {
   if (status && configured()) {
     if (!/^msg_[A-Za-z0-9]{10,80}$/.test(status)) return res.status(400).json({ error: 'bad-id' });
     try {
-      const r = await qstash().logs({ messageIds: [status] });
-      return res.status(200).json({ logs: (r.logs || []).map(l => ({ state: l.state, time: l.time, error: l.error })) });
+      const q = qstash();
+      const [a, b, m] = await Promise.all([
+        q.logs({ messageIds: [status] }).catch(() => ({ logs: [] })),
+        q.logs({ filter: { messageId: status } }).catch(() => ({ logs: [] })),
+        q.messages.get(status).catch(() => null)
+      ]);
+      const logs = [...(a.logs || []), ...(b.logs || [])].map(l => ({ state: l.state, time: l.time, error: l.error }));
+      return res.status(200).json({ pending: m ? { notBefore: m.notBefore } : null, logs });
     } catch (e) { return res.status(502).json({ error: 'qstash' }); }
   }
   if (req.method === 'GET') return res.status(200).json({ configured: configured(), publicKey: process.env.VAPID_PUBLIC_KEY || null });
