@@ -65,6 +65,7 @@ Views.ajustes = {
         row('Permissão do navegador', permTxt, perm === 'granted' ? `<button class="btn sm" id="a-test">${icon('bell', 'sm')} Testar</button>` : perm === 'default' ? `<button class="btn sm primary" id="a-perm">Permitir</button>` : '') +
         row('Com o app fechado', '<span id="a-push">Verificando…</span>', '') +
         (perm === 'granted' ? row('Testar com o app fechado', '<span id="a-ptest-t">Envia um aviso em 20 s. Feche o app logo depois de tocar.</span>', `<button class="btn sm" id="a-ptest">${icon('bell', 'sm')} Enviar teste</button>`) : '') +
+        row('Som do Attom', 'Toca com o app aberto. Para usar também com o app fechado, baixe e escolha nas configurações do celular (veja abaixo).', `<div class="flex"><button class="icon-btn sm" id="a-chime" aria-label="Ouvir o som">${icon('play', 'sm')}</button><a class="btn sm" href="sounds/notificacao.mp3" download="Attom.mp3">${icon('download', 'sm')} Baixar</a></div>`) +
         row('Vibrar', navigator.vibrate ? 'Vibra o celular quando a notificação aparece' : 'Este aparelho/navegador não permite vibração', UI.switchHTML('vibrate', s.vibrate)) +
         row('Padrão de vibração', '', `<div class="flex"><select class="select" id="a-vib" style="width:auto">${Object.keys(VIBES).map(k => `<option value="${k}" ${vibName === k ? 'selected' : ''}>${{ curta: 'Curta', padrao: 'Padrão', longa: 'Longa', insistente: 'Insistente' }[k]}</option>`).join('')}</select><button class="icon-btn sm" id="a-vibtest" aria-label="Testar vibração">${icon('vibrate', 'sm')}</button></div>`) +
         row('Lembrar novas tarefas por padrão', 'Você ainda pode mudar em cada tarefa', UI.switchHTML('defaultRemind', s.defaultRemind)) +
@@ -95,12 +96,13 @@ Views.ajustes = {
       ${sec('Conta',
         row('Sair', 'Pede usuário e senha de novo ao abrir. Seus dados continuam neste aparelho.', `<button class="btn sm" id="a-logout">${icon('logout', 'sm')} Sair</button>`))}
 
-      <p class="muted small" style="margin-top:20px;line-height:1.6">Sobre os lembretes: com o app fechado eles chegam como notificação push, inclusive com a tela bloqueada. Para aparecerem na tela de bloqueio, deixe as notificações do Attom (ou do navegador) liberadas para a tela de bloqueio nas configurações do celular. Modo economia de bateria pode atrasar alguns minutos; no Android, deixe o Chrome (ou o Attom) sem restrição de bateria. No computador, o push só chega se o navegador continuar rodando em segundo plano: no Chrome, ative em Configurações › Sistema › "Continuar executando apps em segundo plano quando o Google Chrome for fechado" (no Edge, a opção equivalente em Sistema e desempenho). No iPhone, as notificações exigem o app instalado na Tela de Início (iOS 16.4+), e o iOS não permite vibração personalizada.</p>
+      <p class="muted small" style="margin-top:20px;line-height:1.6">Sobre os lembretes: com o app fechado eles chegam como notificação push, inclusive com a tela bloqueada. Para aparecerem na tela de bloqueio, deixe as notificações do Attom (ou do navegador) liberadas para a tela de bloqueio nas configurações do celular. Modo economia de bateria pode atrasar alguns minutos; no Android, deixe o Chrome (ou o Attom) sem restrição de bateria. No computador, o push só chega se o navegador continuar rodando em segundo plano: no Chrome, ative em Configurações › Sistema › "Continuar executando apps em segundo plano quando o Google Chrome for fechado" (no Edge, a opção equivalente em Sistema e desempenho). Som com o app fechado: o navegador usa o som que o celular define para ele. No Android, baixe o som acima e escolha em Configurações › Notificações › Chrome (ou Attom) › categoria do site attom-phi.vercel.app › Som. No iPhone, as notificações exigem o app instalado na Tela de Início (iOS 16.4+), e o iOS não permite vibração personalizada.</p>
       </div>`;
 
     const save = () => { Store.save(); };
     this.pushStatus(el);
     this.pushTest(el);
+    $('#a-chime', el).onclick = () => Reminders.chime();
     $('#a-logout', el).onclick = () => Auth.logout();
     $$('#a-theme button', el).forEach(b => b.onclick = () => { s.theme = b.dataset.t; save(); App.applyTheme(); App.render(); });
     const ins = $('#a-install', el); if (ins) ins.onclick = () => App.install();

@@ -30,6 +30,15 @@ const Reminders = {
     try { navigator.vibrate && navigator.vibrate(pattern || s.vibratePattern); } catch (e) {}
   },
 
+  /* The Attom sound, played by the page while it is open (the system plays its own when closed) */
+  chime() {
+    try {
+      if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+      this._chime = this._chime || new Audio('sounds/notificacao.mp3');
+      this._chime.currentTime = 0; this._chime.play().catch(() => {});
+    } catch (e) {}
+  },
+
   async notify(title, body, opts = {}) {
     const s = Store.data.settings;
     const pattern = s.vibrate ? s.vibratePattern : undefined;
@@ -37,13 +46,14 @@ const Reminders = {
     if (opts.push && document.visibilityState !== 'visible' && window.Push && Push.covers(opts.push)) return;
     // Always vibrate the device directly too (works while the app is open on Android).
     this.vibrate(pattern);
-    if (document.visibilityState === 'visible') UI.toast(`${title} · ${body}`);
+    const onScreen = document.visibilityState === 'visible';
+    if (onScreen) { UI.toast(`${title} · ${body}`); this.chime(); }
     if (this.permission() !== 'granted') return;
     const options = {
       body, tag: opts.tag || uid(), renotify: true,
-      icon: 'icons/icon-192.png', badge: 'icons/favicon-64.png',
+      icon: 'icons/icon-192.png', badge: 'icons/badge-96.png',
       vibrate: pattern, requireInteraction: !!opts.sticky,
-      silent: false, data: { url: opts.url || './index.html#/hoje' }
+      silent: onScreen,   // the app already played its own sound data: { url: opts.url || './index.html#/hoje' }
     };
     try {
       const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;

@@ -1,5 +1,5 @@
 /* Attom service worker: offline cache + notification clicks */
-const CACHE = 'attom-v25';
+const CACHE = 'attom-v26';
 const GIFS = 'attom-gifs'; // exercise demonstrations, kept across app updates so they work offline at the gym
 const SHELL = [
   './', './index.html', './styles.css', './manifest.webmanifest',
@@ -7,7 +7,7 @@ const SHELL = [
   './js/views/hoje.js', './js/views/calendario.js', './js/views/livros.js', './js/views/estudos.js',
   './js/views/foco.js', './js/views/treinos.js', './js/views/compras.js', './js/views/notas.js',
   './js/views/projetos.js', './js/views/metas.js', './js/views/dieta.js', './js/views/ajustes.js',
-  './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon-64.png'
+  './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon-64.png', './icons/badge-96.png', './sounds/notificacao.mp3'
 ];
 
 self.addEventListener('install', e => {
@@ -86,7 +86,7 @@ self.addEventListener('push', e => {
     if (!String(p.key || '').startsWith('test:') && wins.some(c => c.visibilityState === 'visible' && c.focused)) return;
     await self.registration.showNotification(n.t, {
       body: n.b, tag: n.g, renotify: true,
-      icon: 'icons/icon-192.png', badge: 'icons/favicon-64.png',
+      icon: 'icons/icon-192.png', badge: 'icons/badge-96.png',
       vibrate: n.v && n.v.length ? n.v : undefined, silent: false,
       timestamp: p.at || Date.now(), data: { url: n.u }
     });
