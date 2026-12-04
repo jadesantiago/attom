@@ -158,6 +158,9 @@ const Sync = {
   },
   apply(merged) {
     const d = Store.data;
+    // Copy: meta.base keeps `merged`, and sharing objects with Store.data would make every later
+    // edit change the base too, so the next sync saw "no local change" and undid it.
+    merged = JSON.parse(JSON.stringify(merged));
     const next = { ...merged, fired: d.fired, kindle: d.kindle, pomo: { ...(merged.pomo || {}), timer: d.pomo.timer } };
     this.applying = true;
     Store.data = deepMerge(defaults(), next);
