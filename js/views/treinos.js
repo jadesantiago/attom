@@ -6,11 +6,12 @@ const exGif = id => `https://static.exercisedb.dev/media/${id}.gif`;
 
 /* Plano A/B/C/D: bilateral, basic lifts, D is cardio under 1h.
    Fixed ids so two devices that create it at once merge into one copy. */
-const PLAN_VERSION = 4;
+const PLAN_VERSION = 5;
 /* Every exercise and workout name the plan ever shipped with. A saved plan workout made only of these
    was never customised, so it is replaced by the current version; one with anything else is left alone. */
 const PLAN_KNOWN = new Set(['Elevação pélvica com barra', 'Hiperextensão 45° (foco em glúteo)', 'Panturrilha em pé', 'Abdominal na máquina',
-  'Levantamento terra romeno', 'Leg press com pés altos', 'Agachamento sumô', 'Panturrilha sentada', 'Mesa flexora', 'Cadeira abdutora', 'Prancha']);
+  'Levantamento terra romeno', 'Leg press com pés altos', 'Agachamento sumô', 'Panturrilha sentada', 'Mesa flexora', 'Cadeira abdutora', 'Prancha',
+  'Agachamento sumô com halter', 'Puxada supinada', 'Pulldown com braços estendidos']);
 const PLAN = [
   { id: 'plan-a', name: 'Treino A · Quadríceps', ex: [
     ['Agachamento livre', 'qXTaZnJ', 4, '8-10', 120, 'Desça até a coxa passar da paralela, tronco firme'],
@@ -34,7 +35,7 @@ const PLAN = [
     ['Agachamento sumô com halter', 'dzz6BiV', 4, '10-12', 90, 'Pés bem afastados e virados para fora, halter pendurado entre as pernas, tronco reto'],
     ['Cadeira abdutora', 'CHpahtl', 4, '15', 60, 'Tronco levemente inclinado à frente pega mais glúteo'],
     ['Puxada supinada', 'xBYcQHj', 4, '10-12', 90, 'Pegada por baixo na largura dos ombros, puxe até o queixo'],
-    ['Pulldown com braços estendidos', 'x69MAlq', 3, '12-15', 60, 'Braços quase retos, leve a barra até a coxa sentindo a dorsal'],
+    ['Remada na máquina com apoio no peito', '7I6LNUG', 4, '10-12', 90, 'Peito encostado no apoio, puxe com os cotovelos rentes ao corpo'],
     ['Prancha', 'VBAWRPG', 3, '40 s', 45, 'Sem carga, corpo alinhado']
   ] },
   { id: 'plan-d', name: 'Treino D · Cardio', ex: [
